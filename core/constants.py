@@ -95,6 +95,7 @@ MAIN_MENU_BUTTONS = [
     ("👥 Рефералка", "ref"),
     ("📅 Ежедневка", "daily"),
     ("💎 Indy+",     "plus"),
+    ("🔄 Обмены", "trades"),
 ]
 
 
