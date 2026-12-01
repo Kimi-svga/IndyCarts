@@ -13,6 +13,7 @@ from sqlalchemy import select
 from bot.keyboards.friends import FriendsMenu, get_back_to_friends
 from bot.keyboards.main import get_back_menu
 from bot.keyboards.trade import TradeMenu, get_trade_offer_actions
+from bot.keyboards.trade_list import TradeList, get_trades_hub, get_back_to_trades
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
 from core.constants import (
@@ -552,3 +553,233 @@ async def cb_cancel(query: CallbackQuery, callback_data: TradeMenu) -> None:
 @router.callback_query(F.data == "noop")
 async def cb_noop(query: CallbackQuery) -> None:
     await safe_answer(query) 
+
+# ═════════════════════════════════════════════
+# МЕНЮ «🔄 ОБМЕНЫ» (новое)
+# ═════════════════════════════════════════════
+
+async def _render_hub(query: CallbackQuery) -> None:
+    async with AsyncSessionLocal() as session:
+        me = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if me is None:
+            return await safe_render(query, "❌ Сначала /start", get_back_menu())
+
+        now = datetime.utcnow()
+        inc = (await session.execute(
+            select(Trade).where(
+                Trade.target_id == me.id,
+                Trade.status == "pending",
+                Trade.expires_at > now,
+            )
+        )).scalars().all()
+
+        out = (await session.execute(
+            select(Trade).where(
+                Trade.initiator_id == me.id,
+                Trade.status.in_(["pending", "awaiting_initiator"]),
+                Trade.expires_at > now,
+            )
+        )).scalars().all()
+
+    await safe_render(
+        query,
+        f"🔄 <b>Обмены</b>\n\n"
+        f"📥 Входящих: <b>{len(inc)}</b>\n"
+        f"📤 Исходящих: <b>{len(out)}</b>",
+        get_trades_hub(len(inc), len(out)),
+    )
+
+
+@router.callback_query(F.data == "menu:trades")
+async def cb_open_trades(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    await state.clear()
+    await _render_hub(query)
+
+
+@router.callback_query(TradeList.filter(F.action == "hub"))
+async def cb_hub(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await _render_hub(query)
+
+
+@router.callback_query(TradeList.filter(F.action == "new"))
+async def cb_new_from_menu(query: CallbackQuery, state: FSMContext) -> None:
+    """Создать обмен из меню — ввод @username."""
+    await safe_answer(query)
+    await state.clear()
+    await state.update_data(offer_cards=[], request_cards=[], offer_money=0)
+    await state.set_state(TradeState.waiting_partner)
+    await safe_render(
+        query,
+        "👤 Введи @username партнёра:",
+        get_back_to_trades(),
+    )
+
+
+# новое состояние в TradeState
+class TradeState(StatesGroup):
+    picking = State()
+    waiting_money = State()
+    waiting_partner = State()   # ← добавили
+
+
+@router.message(TradeState.waiting_partner, F.text)
+async def handle_partner(message: Message, state: FSMContext) -> None:
+    partner_name = message.text.strip().lstrip("@").lower()
+
+    async with AsyncSessionLocal() as session:
+        me = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        if me is None:
+            return
+
+        target = (await session.execute(
+            select(User).where(User.username_normalized == partner_name)
+        )).scalar_one_or_none()
+
+        if target is None:
+            await message.answer("❌ Игрок не найден")
+            return
+        if target.id == me.id:
+            await message.answer("❌ Нельзя с собой")
+            return
+
+    await state.update_data(target_id=target.id)
+    await state.set_state(TradeState.picking)
+
+    # перерисовываем экран — он уже есть в _render_trade_screen
+    class FakeQuery:
+        from_user = message.from_user
+        message = message
+        bot = message.bot
+        async def answer(self, *a, **kw): pass
+
+    # проще: отправить сообщение, а не редактировать
+    data = await state.get_data()
+    text = (
+        f"🃏 <b>Обмен с @{target.username}</b>\n\n"
+        f"📤 Твои карты: <b>0</b>/{TRADE_MAX_CARDS}\n"
+        f"📥 Его карты: <b>0</b>/{TRADE_MAX_CARDS}\n"
+        f"💰 Деньги: <b>0</b>\n\n"
+        f"Выбирай карты или отправь запрос."
+    )
+
+    b = InlineKeyboardBuilder()
+    b.button(text="📤 Мои карты (0)", callback_data=TradeMenu(action="pick_offer", user_id=target.id).pack())
+    b.button(text="📥 Его карты (0)", callback_data=TradeMenu(action="pick_request", user_id=target.id).pack())
+    b.button(text="💰 Деньги (0)", callback_data=TradeMenu(action="money", user_id=target.id).pack())
+    b.button(text="✅ Отправить", callback_data=TradeMenu(action="send", user_id=target.id).pack())
+    b.button(text="🔙 Отмена", callback_data=TradeMenu(action="cancel_draft", user_id=target.id).pack())
+    b.adjust(1)
+
+    await message.answer(text, reply_markup=b.as_markup(), parse_mode="HTML")
+
+
+# ─── списки ───
+
+@router.callback_query(TradeList.filter(F.action == "in"))
+async def cb_in_list(query: CallbackQuery) -> None:
+    await safe_answer(query)
+
+    async with AsyncSessionLocal() as session:
+        me = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if me is None:
+            return
+
+        trades = (await session.execute(
+            select(Trade).where(
+                Trade.target_id == me.id,
+                Trade.status == "pending",
+                Trade.expires_at > datetime.utcnow(),
+            ).order_by(Trade.created_at.desc())
+        )).scalars().all()
+
+        if not trades:
+            return await safe_render(query, "📭 <b>Входящих нет</b>", get_back_to_trades())
+
+        lines = ["📥 <b>Входящие</b>\n"]
+        b = InlineKeyboardBuilder()
+        for t in trades:
+            initiator = await session.get(User, t.initiator_id)
+            lines.append(f"#{t.id} от @{initiator.username if initiator else '?'}")
+            b.button(
+                text=f"👀 #{t.id}",
+                callback_data=TradeMenu(action="view", trade_id=t.id).pack(),
+            )
+        b.button(text="🔙 Назад", callback_data=TradeList(action="hub").pack())
+        b.adjust(1)
+
+    await safe_render(query, "\n".join(lines), b.as_markup())
+
+
+@router.callback_query(TradeList.filter(F.action == "out"))
+async def cb_out_list(query: CallbackQuery) -> None:
+    await safe_answer(query)
+
+    async with AsyncSessionLocal() as session:
+        me = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if me is None:
+            return
+
+        trades = (await session.execute(
+            select(Trade).where(
+                Trade.initiator_id == me.id,
+                Trade.status.in_(["pending", "awaiting_initiator"]),
+                Trade.expires_at > datetime.utcnow(),
+            ).order_by(Trade.created_at.desc())
+        )).scalars().all()
+
+        if not trades:
+            return await safe_render(query, "📭 <b>Исходящих нет</b>", get_back_to_trades())
+
+        lines = ["📤 <b>Исходящие</b>\n"]
+        b = InlineKeyboardBuilder()
+        for t in trades:
+            target = await session.get(User, t.target_id)
+            status = "⏳ ждём" if t.status == "pending" else "✋ ждёт тебя"
+            lines.append(f"#{t.id} → @{target.username if target else '?'} · {status}")
+            b.button(
+                text=f"👀 #{t.id}",
+                callback_data=TradeMenu(action="view", trade_id=t.id).pack(),
+            )
+        b.button(text="🔙 Назад", callback_data=TradeList(action="hub").pack())
+        b.adjust(1)
+
+    await safe_render(query, "\n".join(lines), b.as_markup())
+
+
+@router.callback_query(TradeMenu.filter(F.action == "view"))
+async def cb_view_trade(query: CallbackQuery, callback_data: TradeMenu) -> None:
+    await safe_answer(query)
+
+    async with AsyncSessionLocal() as session:
+        trade = await session.get(Trade, callback_data.trade_id)
+        me = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+
+        if trade is None or me is None or me.id not in (trade.initiator_id, trade.target_id):
+            return await safe_answer(query, "❌ Недоступно", show_alert=True)
+
+        summary = await _build_trade_summary(trade.id)
+
+    can_accept = me.id == trade.initiator_id and trade.status == "pending"
+
+    b = InlineKeyboardBuilder()
+    if me.id == trade.target_id and trade.status == "pending":
+        b.button(text="✅ Принять", callback_data=TradeMenu(action="accept", trade_id=trade.id).pack())
+        b.button(text="❌ Отклонить", callback_data=TradeMenu(action="decline", trade_id=trade.id).pack())
+    elif me.id == trade.initiator_id and trade.status == "pending":
+        b.button(text="🚫 Отменить", callback_data=TradeMenu(action="cancel", trade_id=trade.id).pack())
+    b.button(text="🔙 К списку", callback_data=TradeList(action="hub").pack())
+    b.adjust(2, 1)
+
+    await safe_render(query, f"🔄 <b>Обмен #{trade.id}</b>\n\n{summary}", b.as_markup())
