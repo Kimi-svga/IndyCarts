@@ -523,8 +523,9 @@ async def cb_sell_all(query: CallbackQuery) -> None:
 
 @router.callback_query(CardsMenu.filter(F.action == "drop"))
 async def cb_drop(query: CallbackQuery) -> None:
-    """Дроп карты. Попытки НЕ сбрасывает — только тратит."""
     await safe_answer(query)
+
+    from services.clan import award_clan_score
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
@@ -534,6 +535,24 @@ async def cb_drop(query: CallbackQuery) -> None:
         if user is None:
             await safe_render(query, "❌ Сначала /start")
             return
+
+        if user.daily_attempts <= 0:
+            # ... твоя проверка попыток ...
+            return
+
+        clan, _ = await get_user_clan(session, user.id)
+        bonuses = get_clan_bonuses(clan.level) if clan else None
+        drop_bonus = bonuses.drop_bonus if bonuses else 0.0
+        
+        card, is_iw, is_cursed = await Drop.drop_card_with_bonus(session, drop_bonus)
+        # ... создание UserCard, списание попытки ...
+        
+        await session.commit()  # <--- карта сохранена
+
+        # 👇 ВОТ ЗДЕСЬ ВЫЗОВ
+        await award_clan_score(session, user.id, "drop", 1)
+
+        # ... дальше твой код отрисовки сообщения (ownership = ...) ...
 
         if user.daily_attempts <= 0:
             now = datetime.utcnow()
