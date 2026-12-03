@@ -729,6 +729,10 @@ class Clan(Base):
     is_open: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
+    # НОВЫЕ ПОЛЯ
+    weekly_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    sponsor_name: Mapped[str] = mapped_column(String(32), default="Местный магазин")
+
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now(),
@@ -750,6 +754,10 @@ class ClanMember(Base):
 
     role: Mapped[str] = mapped_column(String(16), default="member", index=True)
     contribution: Mapped[int] = mapped_column(BigInteger, default=0)
+
+    # НОВЫЕ ПОЛЯ
+    daily_score: Mapped[int] = mapped_column(Integer, default=0)
+    last_daily_reset: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     joined_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
