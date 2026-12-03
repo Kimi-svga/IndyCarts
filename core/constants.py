@@ -311,7 +311,7 @@ CLAN_TAG_MAX = 4
 CLAN_DESC_MAX = 200
 
 # ОБНОВЛЕНИЕ: Цена снижена, первые 5 кланов бесплатно
-CLAN_CREATE_PRICE = 100_000
+CLAN_CREATE_PRICE = 0
 CLAN_FREE_CREATION_LIMIT = 5
 CLAN_TOP_LIMIT = 10
 
@@ -362,3 +362,21 @@ CLAN_ACTIONS = {
     "level_up":  "🎉 Новый уровень",
     "disband":   "💥 Расформирование",
 }
+# ─────────────────────────────────────────────
+# КЛАНЫ: КУБОК КОНСТРУКТОРОВ
+# ─────────────────────────────────────────────
+
+CLAN_DAILY_TASKS = {
+    "drop":    {"limit": 10,    "score": 10, "name": "🎴 Сделать 10 дропов"},
+    "pvp":     {"limit": 3,     "score": 15, "name": "⚔️ Выиграть 3 PvP"},
+    "trade":   {"limit": 1,     "score": 20, "name": "🤝 Провести 1 обмен"},
+    "deposit": {"limit": 10000, "score": 25, "name": "💰 Внести 10к в казну"},
+}
+
+CLAN_SPONSORS = {
+    1: {"name": "Tecno",    "bonus": "drop",     "value": 0.02},
+    2: {"name": "HSBC",     "bonus": "money",    "value": 0.03},
+    3: {"name": "Bank to IndyCarts", "bonus": "auction",  "value": 1.0},
+    4: {"name": "Мировой гран-при",   "bonus": "attempts", "value": 1},
+    5: {"name": "Легенда трека",      "bonus": "all",      "value": 0.05},
+} 
