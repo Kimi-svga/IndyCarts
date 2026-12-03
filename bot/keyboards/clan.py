@@ -299,3 +299,19 @@ def get_outgoing_menu(invites: list) -> InlineKeyboardMarkup:
     b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
     b.adjust(1)
     return b.as_markup()
+
+def get_cup_menu() -> InlineKeyboardMarkup:
+    """Меню Кубка Конструкторов."""
+    b = InlineKeyboardBuilder()
+    b.button(text="🌍 Топ кланов", callback_data=ClanMenu(action="cup_top").pack())
+    b.button(text="🛡 Мой спонсор", callback_data=ClanMenu(action="sponsor").pack())
+    b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
+    b.adjust(2, 1)
+    return b.as_markup()
+
+def get_members_menu() -> InlineKeyboardMarkup:
+    """Кнопка назад к составу."""
+    b = InlineKeyboardBuilder()
+    b.button(text="🔙 Назад", callback_data=ClanMenu(action="manage").pack())
+    b.adjust(1)
+    return b.as_markup()
