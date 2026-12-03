@@ -781,7 +781,7 @@ async def lifespan(app: FastAPI):
     registry.spawn(tickets_auto_close_task(), name="tickets_auto_close")
     registry.spawn(clan_invites_expire_task(), name="clan_invites_expire")
     registry.spawn(cursed_cards_task(), name="cursed_cards") # 👈 ДОБАВИЛИ
-
+    registry.spawn(clan_weekly_reset_task(), name="clan_weekly_reset")
     # ═══ Webhook ═══
     webhook_url = f"{settings.WEBHOOK_URL}/webhook"
     try:
