@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import settings
 from core.constants import (
     CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
-    CLAN_ROLE_LEVELS,
+    CLAN_ROLE_LEVELS, CLAN_DAILY_TASKS, CLAN_SPONSORS
 )
 from core.logger import setup_logger
 from db.models import (
@@ -867,3 +867,52 @@ async def get_clan_log(
         .limit(limit)
     )).all()
     return list(rows)
+
+async def award_clan_score(
+    session: AsyncSession,
+    user_id: int,
+    action: str,
+    amount: int = 1,
+) -> int:
+    """
+    Начисляет очки в клан за действие.
+    action: "drop" | "pvp" | "trade" | "deposit"
+    Возвращает, сколько очков начислено.
+    """
+    clan, member = await get_user_clan(session, user_id)
+    if clan is None or member is None:
+        return 0
+
+    task = CLAN_DAILY_TASKS.get(action)
+    if task is None:
+        return 0
+
+    today = datetime.utcnow().date()
+    if member.last_daily_reset is None or member.last_daily_reset.date() < today:
+        member.daily_score = 0
+        member.last_daily_reset = datetime.utcnow()
+
+    if action == "deposit":
+        pts = int((amount / task["limit"]) * task["score"])
+    else:
+        pts = int((amount / task["limit"]) * task["score"])
+
+    max_daily = sum(t["score"] for t in CLAN_DAILY_TASKS.values())
+    if member.daily_score + pts > max_daily:
+        pts = max(0, max_daily - member.daily_score)
+
+    if pts <= 0:
+        return 0
+
+    member.daily_score += pts
+    clan.weekly_score += pts
+    await session.commit()
+    return pts
+
+
+async def update_sponsor(session: AsyncSession, clan: Clan) -> None:
+    """Обновляет спонсора в зависимости от уровня клана."""
+    new_sp = CLAN_SPONSORS.get(min(clan.level, 5), CLAN_SPONSORS[1])
+    if clan.sponsor_name != new_sp["name"]:
+        clan.sponsor_name = new_sp["name"]
+        await session.commit()
