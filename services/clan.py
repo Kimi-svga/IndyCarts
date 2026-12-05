@@ -1,4 +1,4 @@
-"""Сервис кланов: создание, вступление, вклад, уровни, бонусы."""
+"""Сервис кланов: создание, вступление, вклад, уровни, бонусы, очки."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
 from core.constants import (
-    CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
-    CLAN_ROLE_LEVELS, CLAN_DAILY_TASKS, CLAN_SPONSORS
+    CLAN_DAILY_TASKS, CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
+    CLAN_ROLE_LEVELS, CLAN_SPONSORS,
 )
 from core.logger import setup_logger
 from db.models import (
@@ -132,7 +132,6 @@ async def create_clan(
     name = name.strip()
     tag = tag.strip().upper()
 
-    # Валидация
     if not (3 <= len(name) <= 24):
         return ClanResult(ok=False, reason="Название: 3–24 символа")
 
@@ -142,7 +141,6 @@ async def create_clan(
     if not tag.isalpha():
         return ClanResult(ok=False, reason="Тег: только буквы")
 
-    # Уже в клане?
     existing_member = (await session.execute(
         select(ClanMember).where(ClanMember.user_id == user.id)
     )).scalar_one_or_none()
@@ -150,21 +148,18 @@ async def create_clan(
     if existing_member is not None:
         return ClanResult(ok=False, reason="Ты уже в клане")
 
-    # Название занято?
     name_taken = (await session.execute(
         select(Clan).where(Clan.name == name)
     )).scalar_one_or_none()
     if name_taken is not None:
         return ClanResult(ok=False, reason="Название занято")
 
-    # Тег занят?
     tag_taken = (await session.execute(
         select(Clan).where(Clan.tag == tag)
     )).scalar_one_or_none()
     if tag_taken is not None:
         return ClanResult(ok=False, reason="Тег занят")
 
-    # Оплата
     free_for_plus = settings.CLAN_CREATE_FREE_FOR_PLUS and is_plus_active(user)
     price = await get_clan_creation_price(session)
 
@@ -176,7 +171,6 @@ async def create_clan(
             )
         user.balance -= price
 
-    # Создаём клан
     clan = Clan(
         name=name,
         tag=tag,
@@ -187,11 +181,12 @@ async def create_clan(
         owner_id=user.id,
         is_open=False,
         is_active=True,
+        weekly_score=0,          # ← добавили
+        sponsor_name=CLAN_SPONSORS[1]["name"], # ← добавили
     )
     session.add(clan)
     await session.flush()
 
-    # Создатель — лидер
     member = ClanMember(
         clan_id=clan.id,
         user_id=user.id,
@@ -200,7 +195,6 @@ async def create_clan(
     )
     session.add(member)
 
-    # Лог
     session.add(ClanLog(
         clan_id=clan.id,
         user_id=user.id,
@@ -245,7 +239,6 @@ async def join_clan(
     if not clan.is_open:
         return ClanResult(ok=False, reason="Клан закрыт. Нужно приглашение.")
 
-    # Лимит
     max_members = get_clan_bonuses(clan.level).max_members
     count = (await session.execute(
         select(func.count(ClanMember.id)).where(ClanMember.clan_id == clan.id)
@@ -302,7 +295,6 @@ async def leave_clan(
                 reason="Ты лидер. Передай лидерство или распусти клан.",
             )
 
-        # Последний в клане — распускаем
         clan.is_active = False
         session.add(ClanLog(
             clan_id=clan.id,
@@ -363,7 +355,6 @@ async def deposit(
     clan.xp += amount
     member.contribution += amount
 
-    # Проверяем level up
     new_level = get_level_for_xp(clan.xp)
     leveled_up = False
     if new_level > clan.level and new_level <= CLAN_MAX_LEVEL:
@@ -376,6 +367,8 @@ async def deposit(
             amount=new_level,
             note=f"Уровень {new_level}",
         ))
+        # Обновляем спонсора при повышении уровня
+        await update_sponsor(session, clan)
         logger.info(f"🎉 Клан #{clan.id} → уровень {new_level}")
 
     session.add(ClanLog(
@@ -522,7 +515,6 @@ async def get_clan_members(
         .limit(limit)
     )).all()
 
-    # Сортировка по уровню роли, затем по вкладу
     rows = list(rows)
     rows.sort(
         key=lambda r: (-get_clan_role_level(r[0].role), -r[0].contribution),
@@ -534,9 +526,7 @@ async def get_clan_rating(
     session: AsyncSession,
     clan_id: int,
 ) -> int:
-    """
-    Рейтинг клана = xp + treasury + Σ(pvp_rating членов).
-    """
+    """Рейтинг клана = xp + treasury + Σ(pvp_rating членов)."""
     clan = await session.get(Clan, clan_id)
     if clan is None:
         return 0
@@ -554,10 +544,7 @@ async def get_top_clans(
     session: AsyncSession,
     limit: int = 10,
 ) -> list[tuple[Clan, int]]:
-    """
-    Топ кланов по рейтингу.
-    Возвращает [(Clan, rating)].
-    """
+    """Топ кланов по рейтингу. Возвращает [(Clan, rating)]."""
     pvp_subq = (
         select(
             ClanMember.clan_id,
@@ -674,7 +661,6 @@ async def create_invite(
     if target_member is not None:
         return ClanResult(ok=False, reason="Игрок уже в клане")
 
-    # Уже есть pending?
     existing = (await session.execute(
         select(ClanInvite).where(
             ClanInvite.clan_id == actor_member.clan_id,
@@ -686,7 +672,6 @@ async def create_invite(
     if existing is not None:
         return ClanResult(ok=False, reason="Приглашение уже отправлено")
 
-    # Лимит pending
     pending_count = (await session.execute(
         select(func.count(ClanInvite.id)).where(
             ClanInvite.clan_id == actor_member.clan_id,
@@ -741,7 +726,6 @@ async def accept_invite(
         await session.commit()
         return ClanResult(ok=False, reason="Приглашение истекло")
 
-    # Уже в клане?
     existing_member = (await session.execute(
         select(ClanMember).where(ClanMember.user_id == user.id)
     )).scalar_one_or_none()
@@ -867,6 +851,11 @@ async def get_clan_log(
         .limit(limit)
     )).all()
     return list(rows)
+
+
+# ═════════════════════════════════════════════
+# ОЧКИ КЛАНА (ДЛЯ КУБКА) — ДОБАВЛЕНО В КОНЕЦ
+# ═════════════════════════════════════════════
 
 async def award_clan_score(
     session: AsyncSession,
