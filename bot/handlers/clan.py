@@ -1,4 +1,4 @@
-"""Кланы: Кубок, Норма, Спонсоры, Управление, Вклады."""
+"""Кланы: Кубок, Норма, Спонсоры, Управление, Вклады (исправленный)."""
 
 from datetime import datetime
 from aiogram import F, Router
@@ -161,8 +161,8 @@ async def handle_search(message: Message, state: FSMContext) -> None:
         return await message.answer(f"❌ Ничего не найдено по «{q}»")
 
     b = InlineKeyboardBuilder()
-    for clan, count in results:
-        b.button(text=f"[{clan.tag}] {clan.name} · {count} 👥", callback_data=ClanMenu(action="view_clan", clan_id=clan.id).pack())
+    for clan in results: # search_clans возвращает список Clan, а не (Clan, count)
+        b.button(text=f"[{clan.tag}] {clan.name}", callback_data=ClanMenu(action="view_clan", clan_id=clan.id).pack())
     b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
     b.adjust(1)
     await message.answer("🔍 <b>Результаты поиска:</b>", reply_markup=b.as_markup(), parse_mode="HTML")
@@ -260,9 +260,11 @@ async def handle_deposit(message: Message, state: FSMContext) -> None:
     await state.clear()
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
-        ok, reason = await deposit(session, user, amount)
-        if not ok:
-            return await message.answer(f"❌ {reason}")
+        
+        # ИСПРАВЛЕНО: result - это ClanResult, а не кортеж
+        result = await deposit(session, user, amount)
+        if not result.ok:
+            return await message.answer(f"❌ {result.reason}")
 
         clan, member = await get_user_clan(session, user.id)
         task = CLAN_DAILY_TASKS["deposit"]
@@ -345,6 +347,7 @@ async def cb_invite(query: CallbackQuery, state: FSMContext) -> None:
 async def handle_invite(message: Message, state: FSMContext) -> None:
     target_name = message.text.strip().lstrip("@").lower()
     await state.clear()
+    
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
         clan, member = await get_user_clan(session, user.id)
@@ -352,9 +355,14 @@ async def handle_invite(message: Message, state: FSMContext) -> None:
             return await message.answer("❌ Нет прав")
 
         target = (await session.execute(select(User).where(User.username_normalized == target_name))).scalar_one_or_none()
-        if not target: return await message.answer(f"❌ @{target_name} не найден")
-        ok, reason = await create_invite(session, clan, member, target)
-        if not ok: return await message.answer(f"❌ {reason}")
+        if not target: 
+            return await message.answer(f"❌ @{target_name} не найден")
+        
+        # ИСПРАВЛЕНО: create_invite принимает (session, actor, target_user_id)
+        result = await create_invite(session, user, target.id)
+        if not result.ok:
+            return await message.answer(f"❌ {result.reason}")
+        
         target_tg = target.telegram_id
         
     await message.answer(f"✅ Приглашение отправлено @{target_name}")
@@ -373,8 +381,12 @@ async def cb_leave_confirm(query: CallbackQuery) -> None:
     await safe_answer(query)
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
-        ok, reason = await leave_clan(session, user)
-        if not ok: return await safe_answer(query, f"❌ {reason}", show_alert=True)
+        
+        # ИСПРАВЛЕНО: leave_clan возвращает ClanResult
+        result = await leave_clan(session, user)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+            
     await safe_render(query, "🚪 <b>Ты покинул клан</b>", get_no_clan_menu())
 
 @router.callback_query(ClanMenu.filter(F.action == "disband"))
@@ -405,6 +417,10 @@ async def cb_kick_confirm(query: CallbackQuery, callback_data: ClanMenu) -> None
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
         clan, member = await get_user_clan(session, user.id)
-        ok, reason = await kick_member(session, clan, member, callback_data.user_id)
-        if not ok: return await safe_answer(query, f"❌ {reason}", show_alert=True)
+        
+        # ИСПРАВЛЕНО: kick_member принимает (session, actor, target_user_id)
+        result = await kick_member(session, user, callback_data.user_id)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+            
     await safe_render(query, "✅ Участник исключён", get_manage_menu(member.role))
