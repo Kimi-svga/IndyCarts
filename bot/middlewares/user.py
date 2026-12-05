@@ -38,8 +38,8 @@ class UserMiddleware(BaseMiddleware):
                         data["main_user"] = main_user
                         data["is_alt_session"] = True
                         
-                        # 👇 МАГИЯ: Подменяем ID для всех хендлеров
-                        tg_user.id = alt.telegram_id 
+                        # 🔥 УБРАЛИ СТРОКУ tg_user.id = alt.telegram_id
+                        # Вместо этого хендлеры должны использовать data["user"]
                         
                         return await handler(event, data)
 
@@ -53,4 +53,4 @@ class UserMiddleware(BaseMiddleware):
             data["main_user"] = None
             data["is_alt_session"] = False
 
-        return await handler(event, data) 
+        return await handler(event, data)
