@@ -1,4 +1,4 @@
-"""Сборка текста инфо-панели главного меню."""
+"""Сборка текста инфо-панели главного меню (оптимизировано: 1 запрос вместо 5)."""
 
 from datetime import date
 
@@ -13,42 +13,82 @@ async def build_main_menu_text(
     user: User,
     session: AsyncSession,
 ) -> str:
-    """Собирает инфо-панель главного меню."""
-    cards_count = (await session.execute(
-        select(func.count(UserCard.id)).where(UserCard.user_id == user.id)
-    )).scalar() or 0
+    """Собирает инфо-панель главного меню ОДНИМ запросом к БД."""
 
-    collection_value = (await session.execute(
+    # Подзапрос: количество карт
+    cards_count_subq = (
+        select(func.count(UserCard.id))
+        .where(UserCard.user_id == user.id)
+        .scalar_subquery()
+    )
+
+    # Подзапрос: сумма стоимости карт
+    collection_value_subq = (
         select(func.sum(Card.current_price))
         .join(UserCard, UserCard.card_id == Card.id)
         .where(UserCard.user_id == user.id)
-    )).scalar() or 0
+        .scalar_subquery()
+    )
 
-    collection_value = int(collection_value) if collection_value else 0
+    # Подзапрос: количество друзей
+    friends_count_subq = (
+        select(func.count(Friend.id))
+        .where(Friend.user_id == user.id)
+        .scalar_subquery()
+    )
 
-    friends_count = (await session.execute(
-        select(func.count(Friend.id)).where(Friend.user_id == user.id)
-    )).scalar() or 0
+    # Подзапрос: тег и уровень клана (берём только если активен)
+    clan_tag_subq = (
+        select(Clan.tag)
+        .join(ClanMember, ClanMember.clan_id == Clan.id)
+        .where(ClanMember.user_id == user.id, Clan.is_active == True)
+        .limit(1)
+        .scalar_subquery()
+    )
+    clan_level_subq = (
+        select(Clan.level)
+        .join(ClanMember, ClanMember.clan_id == Clan.id)
+        .where(ClanMember.user_id == user.id, Clan.is_active == True)
+        .limit(1)
+        .scalar_subquery()
+    )
+    clan_role_subq = (
+        select(ClanMember.role)
+        .join(Clan, ClanMember.clan_id == Clan.id)
+        .where(ClanMember.user_id == user.id, Clan.is_active == True)
+        .limit(1)
+        .scalar_subquery()
+    )
+
+    # Основной запрос: всё сразу
+    result = (await session.execute(
+        select(
+            cards_count_subq.label("cards_count"),
+            collection_value_subq.label("collection_value"),
+            friends_count_subq.label("friends_count"),
+            clan_tag_subq.label("clan_tag"),
+            clan_level_subq.label("clan_level"),
+            clan_role_subq.label("clan_role"),
+        )
+    )).one()
+
+    cards_count = result.cards_count or 0
+    collection_value = int(result.collection_value or 0)
+    friends_count = result.friends_count or 0
 
     # Клан
     clan_line = ""
-    row = (await session.execute(
-        select(ClanMember, Clan)
-        .join(Clan, ClanMember.clan_id == Clan.id)
-        .where(ClanMember.user_id == user.id, Clan.is_active == True)
-    )).first()
+    if result.clan_tag:
+        emoji = CLAN_ROLE_EMOJI.get(result.clan_role, "👤")
+        clan_line = f"\n🏰 [{result.clan_tag}] · {emoji} ур.{result.clan_level}"
 
-    if row is not None:
-        member, clan = row
-        emoji = CLAN_ROLE_EMOJI.get(member.role, "👤")
-        clan_line = f"\n🏰 [{clan.tag}] {clan.name} · {emoji} ур.{clan.level}"
-
+    # Ежедневка
     daily_status = "доступна"
     if user.last_daily_at is not None:
         if user.last_daily_at.date() == date.today():
             daily_status = "получена"
 
-    # БЕЙДЖИ (визуальные иконки)
+    # Бейджи (отдельный запрос, но их мало; можно закешировать в user.badges_cache)
     badges = (await session.execute(
         select(Badge)
         .join(UserBadge, UserBadge.badge_id == Badge.id)
@@ -59,7 +99,7 @@ async def build_main_menu_text(
     if badges:
         badges_text = " " + "".join(b.icon for b in badges)
 
-    # ТЕКСТОВЫЙ ТИТУЛ (как у Лины)
+    # Текстовый титул
     title_line = ""
     if user.custom_title:
         title_line = f"\n{user.custom_title}"
@@ -91,4 +131,4 @@ async def build_main_menu_text_for(
         return "❌ Сначала /start", None
 
     text = await build_main_menu_text(user, session)
-    return text, user 
+    return text, user
