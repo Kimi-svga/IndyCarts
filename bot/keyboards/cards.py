@@ -10,6 +10,7 @@ from bot.keyboards.main import MainMenu
 class CardsMenu(CallbackData, prefix="cards"):
     """Меню карт."""
     action: str
+    index: int = 0  # Для пагинации
 
 
 class CardsFilter(CallbackData, prefix="cflt"):
@@ -18,16 +19,19 @@ class CardsFilter(CallbackData, prefix="cflt"):
 
 
 def get_cards_menu() -> InlineKeyboardMarkup:
-    """Меню карт: коллекция, дроп, слияние, топ редких, крафт."""
+    """Меню карт: коллекция, дроп, прогресс, тираж, слияние, топ редких, крафт."""
     b = InlineKeyboardBuilder()
     b.button(text="🃏 Моя коллекция", callback_data=CardsMenu(action="my"))
     b.button(text="🎴 Дроп", callback_data=CardsMenu(action="drop"))
+    b.button(text="🎴 Дроп ×10", callback_data=CardsMenu(action="drop10"))
+    
+    # Новые фичи
+    b.button(text="📊 Прогресс коллекции", callback_data=CardsMenu(action="progress"))
+    b.button(text="📜 Ограниченный тираж", callback_data=CardsMenu(action="limited"))
+    
     b.button(text="🏆 Топ редких", callback_data=CardsMenu(action="rarest"))
     b.button(text="🔀 Слияние", callback_data=CardsMenu(action="merge"))
-    
-    # Кнопка крафта
     b.button(text="🛠 Крафт карт", callback_data=CardsMenu(action="craft"))
-    
     b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
     b.adjust(1)
     return b.as_markup()
@@ -59,4 +63,4 @@ def get_merge_menu() -> InlineKeyboardMarkup:
     b.button(text="🟡 Legendary ×3 → Limited (20%)", callback_data="mg_legendary")
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
     b.adjust(1)
-    return b.as_markup() 
+    return b.as_markup()
