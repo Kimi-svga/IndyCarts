@@ -1,10 +1,10 @@
-"""Кубик раз в 7 дней."""
+"""Кубик раз в 7 дней (с анимацией Telegram)."""
 
-import random
 from datetime import datetime
 
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
+from aiogram.enums import DiceEmoji
 from sqlalchemy import select
 
 from bot.keyboards.main import MainMenu, get_back_menu
@@ -44,9 +44,11 @@ async def cb_dice(query: CallbackQuery) -> None:
                 )
                 return
 
-        # Бросок кубика (от 1 до 6)
-        roll = random.randint(1, 6)
-        
+        # 👇 ОТПРАВЛЯЕМ АНИМИРОВАННЫЙ КУБИК
+        # Telegram сам решит, что выпадет
+        sent_message = await query.message.answer_dice(emoji=DiceEmoji.DICE)
+        roll = sent_message.dice.value  # Получаем реальное значение (1-6)
+
         # Начисляем попытки
         user.daily_attempts += roll
         user.last_dice_at = now
@@ -54,7 +56,7 @@ async def cb_dice(query: CallbackQuery) -> None:
         await session.commit()
         total_attempts = user.daily_attempts
 
-    # Красивая визуализация выпавшего числа
+    # Красивая визуализация (кубик уже улетел, теперь шлем текст)
     dice_emojis = {1: "1️⃣", 2: "2️⃣", 3: "3️⃣", 4: "4️⃣", 5: "5️⃣", 6: "6️⃣"}
     emoji = dice_emojis.get(roll, "🎲")
 
@@ -66,4 +68,4 @@ async def cb_dice(query: CallbackQuery) -> None:
         f"🎴 Всего попыток: <b>{total_attempts}</b>\n\n"
         f"<i>Следующий кубик будет доступен через 7 дней.</i>",
         get_back_menu()
-) 
+    )
