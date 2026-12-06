@@ -1,4 +1,4 @@
-"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние."""
+"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние, прогресс."""
 
 from datetime import datetime, timedelta
 
@@ -18,7 +18,7 @@ from core.config import settings
 from core.constants import MARKET_FEE, RARITY_EMOJI, RARITY_NAMES
 from db.models import Card, User, UserCard
 from db.session import AsyncSessionLocal
-from services.clan import get_clan_bonuses, get_user_clan
+from services.clan import get_clan_bonuses, get_user_clan, award_clan_score
 from services.drop import Drop
 from services.economy import format_change, get_price_change
 from services.merge import merge_cards
@@ -196,6 +196,111 @@ async def cb_card_nav(query: CallbackQuery) -> None:
         return
 
     await show_card(query, rows, index, rarity)
+
+
+# ═════════════════════════════════════════════
+# ПРОГРЕСС КОЛЛЕКЦИИ
+# ═════════════════════════════════════════════
+
+@router.callback_query(CardsMenu.filter(F.action == "progress"))
+async def cb_collection_progress(query: CallbackQuery, callback_data: CardsMenu) -> None:
+    await safe_answer(query)
+    page = callback_data.index or 0
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user:
+            return await safe_render(query, "❌ Сначала /start")
+
+        all_cards = (await session.execute(
+            select(Card).where(Card.is_active == True).order_by(Card.rarity, Card.name)
+        )).scalars().all()
+        
+        user_cards = (await session.execute(
+            select(UserCard.card_id).where(UserCard.user_id == user.id).distinct()
+        )).scalars().all()
+        
+        owned_ids = set(user_cards)
+        
+        total_cards = len(all_cards)
+        owned_count = sum(1 for c in all_cards if c.id in owned_ids)
+        
+        text = f"📊 <b>Прогресс коллекции</b>\n\n"
+        percent = int(owned_count/total_cards*100) if total_cards > 0 else 0
+        text += f"Собрано: <b>{owned_count}</b> из <b>{total_cards}</b> ({percent}%)\n\n"
+        
+        rarities = {}
+        for c in all_cards:
+            rarities.setdefault(c.rarity, []).append(c)
+            
+        for rarity, cards_in_rarity in rarities.items():
+            owned_in_rarity = sum(1 for c in cards_in_rarity if c.id in owned_ids)
+            emoji = RARITY_EMOJI.get(rarity, "⚪")
+            text += f"{emoji} {RARITY_NAMES[rarity]}: <b>{owned_in_rarity}/{len(cards_in_rarity)}</b>\n"
+
+        per_page = 10
+        total_pages = max(1, (total_cards + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        
+        chunk = all_cards[page * per_page:(page + 1) * per_page]
+        
+        text += f"\n<b>Страница {page + 1}/{total_pages}</b>\n\n"
+        for c in chunk:
+            mark = "✅" if c.id in owned_ids else "❌"
+            emoji = RARITY_EMOJI.get(c.rarity, "⚪")
+            text += f"{mark} {emoji} {c.name}\n"
+
+    b = InlineKeyboardBuilder()
+    if page > 0:
+        b.button(text="⬅️", callback_data=CardsMenu(action="progress", index=page - 1).pack())
+    b.button(text=f"{page + 1}/{total_pages}", callback_data="noop")
+    if page < total_pages - 1:
+        b.button(text="➡️", callback_data=CardsMenu(action="progress", index=page + 1).pack())
+        
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.adjust(3, 1)
+    
+    await safe_render(query, text, b.as_markup())
+
+
+# ═════════════════════════════════════════════
+# ОГРАНИЧЕННЫЙ ТИРАЖ
+# ═════════════════════════════════════════════
+
+@router.callback_query(CardsMenu.filter(F.action == "limited"))
+async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> None:
+    await safe_answer(query)
+    
+    async with AsyncSessionLocal() as session:
+        cards = (await session.execute(
+            select(Card)
+            .where(Card.max_supply.is_not(None), Card.is_active == True)
+            .order_by((Card.max_supply - Card.issued).asc())
+        )).scalars().all()
+        
+    if not cards:
+        return await safe_render(
+            query,
+            "📜 <b>Ограниченных тиражей пока нет</b>",
+            get_cards_menu()
+        )
+
+    text = "📜 <b>Ограниченный тираж</b>\n\n"
+    
+    for c in cards:
+        left = c.max_supply - c.issued
+        emoji = RARITY_EMOJI.get(c.rarity, "⚪")
+        status = f"осталось <b>{left}</b>" if left > 0 else "🚫 <b>распродано</b>"
+        text += f"{emoji} <b>{c.name}</b>\n   {c.issued}/{c.max_supply} · {status}\n"
+
+    b = InlineKeyboardBuilder()
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.adjust(1)
+    
+    await safe_render(query, text, b.as_markup())
 
 
 # ═════════════════════════════════════════════
@@ -518,14 +623,13 @@ async def cb_sell_all(query: CallbackQuery) -> None:
 
 
 # ═════════════════════════════════════════════
-# ДРОП
+# ДРОП (одиночный)
 # ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "drop"))
 async def cb_drop(query: CallbackQuery) -> None:
+    """Дроп карты. Попытки НЕ сбрасывает — только тратит."""
     await safe_answer(query)
-
-    from services.clan import award_clan_score
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
@@ -535,24 +639,6 @@ async def cb_drop(query: CallbackQuery) -> None:
         if user is None:
             await safe_render(query, "❌ Сначала /start")
             return
-
-        if user.daily_attempts <= 0:
-            # ... твоя проверка попыток ...
-            return
-
-        clan, _ = await get_user_clan(session, user.id)
-        bonuses = get_clan_bonuses(clan.level) if clan else None
-        drop_bonus = bonuses.drop_bonus if bonuses else 0.0
-        
-        card, is_iw, is_cursed = await Drop.drop_card_with_bonus(session, drop_bonus)
-        # ... создание UserCard, списание попытки ...
-        
-        await session.commit()  # <--- карта сохранена
-
-        # 👇 ВОТ ЗДЕСЬ ВЫЗОВ
-        await award_clan_score(session, user.id, "drop", 1)
-
-        # ... дальше твой код отрисовки сообщения (ownership = ...) ...
 
         if user.daily_attempts <= 0:
             now = datetime.utcnow()
@@ -604,6 +690,8 @@ async def cb_drop(query: CallbackQuery) -> None:
 
         await session.commit()
 
+        await award_clan_score(session, user.id, "drop", 1)
+
         ownership = await get_ownership(session, card.id)
 
         remaining = user.daily_attempts
@@ -645,11 +733,84 @@ async def cb_drop(query: CallbackQuery) -> None:
 
     b = InlineKeyboardBuilder()
     b.button(text="🎴 Ещё раз", callback_data=CardsMenu(action="drop"))
+    b.button(text="🎴 Ещё раз ×10", callback_data=CardsMenu(action="drop10"))
+    b.button(text="🃏 Коллекция", callback_data=CardsMenu(action="my"))
+    b.button(text="🔙 Меню", callback_data=MainMenu(action="back"))
+    b.adjust(2, 1, 1)
+
+    await safe_render(query, text, b.as_markup(), photo_file_id=card_image)
+
+
+# ═════════════════════════════════════════════
+# МАССОВЫЙ ДРОП (×10)
+# ═════════════════════════════════════════════
+
+@router.callback_query(CardsMenu.filter(F.action == "drop10"))
+async def cb_drop_10(query: CallbackQuery) -> None:
+    """Массовый дроп: 10 карт за раз."""
+    await safe_answer(query)
+
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+
+        if user is None:
+            return await safe_render(query, "❌ Сначала /start")
+
+        if user.daily_attempts < 10:
+            return await safe_render(
+                query, 
+                f"❌ Нужно 10 попыток. У тебя {user.daily_attempts}.", 
+                get_cards_menu()
+            )
+
+        clan, _ = await get_user_clan(session, user.id)
+        bonuses = get_clan_bonuses(clan.level) if clan else None
+        drop_bonus = bonuses.drop_bonus if bonuses else 0.0
+
+        results = []
+        total_value = 0
+        
+        for _ in range(10):
+            card, is_iw, is_cursed = await Drop.drop_card_with_bonus(session, drop_bonus)
+            if card:
+                serial = card.issued if card.max_supply is not None else None
+                session.add(UserCard(
+                    user_id=user.id, 
+                    card_id=card.id, 
+                    is_iw=is_iw, 
+                    is_cursed=is_cursed, 
+                    acquired_price=card.current_price,
+                    serial_number=serial,
+                ))
+                results.append((card, is_iw, is_cursed))
+                total_value += card.current_price
+
+        user.daily_attempts -= 10
+        await session.commit()
+
+        await award_clan_score(session, user.id, "drop", 10)
+
+        remaining = user.daily_attempts
+
+        text = f"🎴 <b>Массовый дроп (10 карт)</b>\n\n"
+        text += f"💰 Общая стоимость: <b>{total_value:,}</b>\n"
+        text += f"🎴 Осталось попыток: <b>{remaining}</b>\n\n"
+        
+        for i, (card, is_iw, is_cursed) in enumerate(results, 1):
+            emoji = RARITY_EMOJI.get(card.rarity, "⚪")
+            iw = " ⭐" if is_iw else ""
+            cursed = " 👻" if is_cursed else ""
+            text += f"{i}. {emoji} {card.name}{iw}{cursed}\n"
+
+    b = InlineKeyboardBuilder()
+    b.button(text="🎴 Ещё раз ×10", callback_data=CardsMenu(action="drop10"))
     b.button(text="🃏 Коллекция", callback_data=CardsMenu(action="my"))
     b.button(text="🔙 Меню", callback_data=MainMenu(action="back"))
     b.adjust(2, 1)
 
-    await safe_render(query, text, b.as_markup(), photo_file_id=card_image)
+    await safe_render(query, text, b.as_markup())
 
 
 # ═════════════════════════════════════════════
