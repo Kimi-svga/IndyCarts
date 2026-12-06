@@ -1,6 +1,7 @@
-"""Быстрый и безопасный рендер (без удаления и с защитой от антифлуда)."""
+"""Быстрый и надёжный рендер с защитой от флуд-контроля Telegram."""
 
-from aiogram.exceptions import TelegramBadRequest
+import asyncio
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InputMediaPhoto
 from core.logger import setup_logger
 
@@ -12,7 +13,11 @@ async def safe_answer(
     text: str | None = None,
     show_alert: bool = False,
 ) -> None:
-    """Отвечает на callback. cache_time=300 спасает от лагов при двойном клике."""
+    """
+    Отвечает на callback.
+    cache_time=300 — Telegram кэширует ответ на 5 минут,
+    повторное нажатие на ту же кнопку будет мгновенным.
+    """
     try:
         await query.answer(text=text, show_alert=show_alert, cache_time=300)
     except Exception:
@@ -26,20 +31,18 @@ async def safe_render(
     photo_file_id: str | None = None,
 ) -> None:
     """
-    Быстрый рендер:
-    - Только edit_text / edit_media.
-    - Никаких delete + send.
+    Рендер сообщения:
+    - Только edit_text / edit_media (без delete + send).
     - Если текст не изменился — ничего не делает.
+    - Если Telegram просит подождать (429) — ждёт и повторяет 1 раз.
     """
     if query.message is None:
         return
 
-    # Проверяем: может, текст уже такой же?
-    # Это спасает от "message is not modified" и лишних запросов.
+    # Проверяем: может, текст и клавиатура уже такие же?
     try:
         current_text = query.message.html_text
         if current_text == text and not photo_file_id:
-            # Текст тот же. Проверяем клавиатуру.
             current_markup = query.message.reply_markup
             if current_markup and markup:
                 if current_markup.model_dump() == markup.model_dump():
@@ -50,29 +53,54 @@ async def safe_render(
     try:
         if not photo_file_id:
             if query.message.photo:
-                # Меняем фото на текст
+                # Фото → текст
                 await query.message.edit_caption(
                     caption=text,
                     reply_markup=markup,
-                    parse_mode="HTML"
+                    parse_mode="HTML",
                 )
             else:
-                # Меняем текст на текст
+                # Текст → текст
                 await query.message.edit_text(
                     text=text,
                     reply_markup=markup,
-                    parse_mode="HTML"
+                    parse_mode="HTML",
                 )
         else:
-            # Меняем на фото (из текста или из фото)
+            # Текст → фото или фото → фото
             await query.message.edit_media(
                 media=InputMediaPhoto(
                     media=photo_file_id,
                     caption=text,
-                    parse_mode="HTML"
+                    parse_mode="HTML",
                 ),
-                reply_markup=markup
+                reply_markup=markup,
             )
+        return
+
+    except TelegramRetryAfter as e:
+        # Telegram просит подождать (флуд-контроль)
+        logger.warning(f"Flood control: waiting {e.retry_after}s")
+        await asyncio.sleep(e.retry_after + 1)
+        # Пробуем еще раз (один раз)
+        try:
+            if photo_file_id:
+                await query.message.edit_media(
+                    media=InputMediaPhoto(
+                        media=photo_file_id,
+                        caption=text,
+                        parse_mode="HTML",
+                    ),
+                    reply_markup=markup,
+                )
+            else:
+                await query.message.edit_text(
+                    text=text,
+                    reply_markup=markup,
+                    parse_mode="HTML",
+                )
+        except Exception as retry_err:
+            logger.debug(f"Retry failed: {retry_err}")
         return
 
     except TelegramBadRequest as e:
@@ -80,27 +108,27 @@ async def safe_render(
         if "message is not modified" in err:
             return  # Текст не изменился, всё ок
         if "message to edit not found" in err or "message can't be edited" in err:
-            # Сообщение слишком старое или удалено — отправляем новое
+            # Сообщение слишком старое или удалено — отправим новое
             pass
         else:
             logger.debug(f"Edit failed: {e}")
     except Exception as e:
         logger.debug(f"Edit error: {e}")
 
-    # Если редактирование невозможно (сообщение старое/удалено) — шлем новое
+    # Если редактирование невозможно — отправляем новое сообщение
     try:
         if photo_file_id:
             await query.message.answer_photo(
                 photo_file_id,
                 caption=text,
                 reply_markup=markup,
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
         else:
             await query.message.answer(
                 text,
                 reply_markup=markup,
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
     except Exception as e:
         logger.error(f"safe_render fallback: {e}")
