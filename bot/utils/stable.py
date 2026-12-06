@@ -1,7 +1,4 @@
-"""Надёжные функции с кэшированием (Fast First + Anti-Flicker)."""
-
-import time
-from typing import Any
+"""Быстрый и безопасный рендер (без удаления и с защитой от антифлуда)."""
 
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InputMediaPhoto
@@ -9,35 +6,13 @@ from core.logger import setup_logger
 
 logger = setup_logger()
 
-# ─────────────────────────────────────────────
-# КЭШ РЕНДЕРА (чтобы не дёргать Telegram зря)
-# ─────────────────────────────────────────────
-# Формат: {chat_id_message_id: (text_hash, markup_hash, timestamp)}
-_RENDER_CACHE: dict[str, tuple[int, int, float]] = {}
-_RENDER_TTL = 10.0  # секунд
-
-
-def _hash_text(text: str) -> int:
-    return hash(text)
-
-
-def _hash_markup(markup: InlineKeyboardMarkup | None) -> int:
-    if markup is None:
-        return 0
-    # Простой хэш от строки callback_data всех кнопок
-    return hash(str(markup.model_dump()))
-
 
 async def safe_answer(
     query: CallbackQuery,
     text: str | None = None,
     show_alert: bool = False,
 ) -> None:
-    """
-    Отвечает на callback.
-    cache_time=300 — Telegram закэширует ответ на 5 минут,
-    повторное нажатие будет мгновенным.
-    """
+    """Отвечает на callback. cache_time=300 спасает от лагов при двойном клике."""
     try:
         await query.answer(text=text, show_alert=show_alert, cache_time=300)
     except Exception:
@@ -51,103 +26,84 @@ async def safe_render(
     photo_file_id: str | None = None,
 ) -> None:
     """
-    Рендер сообщения с кэшем:
-    - Если текст/клавиатура не изменились за последние 10 сек — ничего не делаем.
-    - Если изменились — пробуем edit_text / edit_media.
-    - Если edit не сработал — отправляем новое сообщение (без delete).
+    Быстрый рендер:
+    - Только edit_text / edit_media.
+    - Никаких delete + send.
+    - Если текст не изменился — ничего не делает.
     """
     if query.message is None:
         return
 
-    key = f"{query.message.chat.id}:{query.message.message_id}"
-    now = time.time()
+    # Проверяем: может, текст уже такой же?
+    # Это спасает от "message is not modified" и лишних запросов.
+    try:
+        current_text = query.message.html_text
+        if current_text == text and not photo_file_id:
+            # Текст тот же. Проверяем клавиатуру.
+            current_markup = query.message.reply_markup
+            if current_markup and markup:
+                if current_markup.model_dump() == markup.model_dump():
+                    return  # Всё идентично, выходим.
+    except Exception:
+        pass
 
-    text_hash = _hash_text(text)
-    markup_hash = _hash_markup(markup)
-
-    # Проверяем кэш
-    cached = _RENDER_CACHE.get(key)
-    if cached is not None:
-        cached_text, cached_markup, cached_ts = cached
-        if (
-            cached_text == text_hash
-            and cached_markup == markup_hash
-            and (now - cached_ts) < _RENDER_TTL
-        ):
-            # Ничего не изменилось — выходим, не дёргаем Telegram
-            logger.debug(f"safe_render: cache hit for {key}")
-            return
-
-    # Пытаемся редактировать
-    edited = False
     try:
         if not photo_file_id:
             if query.message.photo:
-                # Фото → текст
+                # Меняем фото на текст
                 await query.message.edit_caption(
                     caption=text,
                     reply_markup=markup,
-                    parse_mode="HTML",
+                    parse_mode="HTML"
                 )
             else:
-                # Текст → текст
+                # Меняем текст на текст
                 await query.message.edit_text(
                     text=text,
                     reply_markup=markup,
-                    parse_mode="HTML",
+                    parse_mode="HTML"
                 )
-            edited = True
         else:
-            # Текст → фото или фото → фото
+            # Меняем на фото (из текста или из фото)
             await query.message.edit_media(
                 media=InputMediaPhoto(
                     media=photo_file_id,
                     caption=text,
-                    parse_mode="HTML",
+                    parse_mode="HTML"
                 ),
-                reply_markup=markup,
+                reply_markup=markup
             )
-            edited = True
+        return
 
     except TelegramBadRequest as e:
         err = str(e).lower()
         if "message is not modified" in err:
-            # Текст не изменился — считаем, что всё ок
-            _RENDER_CACHE[key] = (text_hash, markup_hash, now)
-            return
-        logger.debug(f"safe_render edit failed: {e}")
+            return  # Текст не изменился, всё ок
+        if "message to edit not found" in err or "message can't be edited" in err:
+            # Сообщение слишком старое или удалено — отправляем новое
+            pass
+        else:
+            logger.debug(f"Edit failed: {e}")
     except Exception as e:
-        logger.debug(f"safe_render edit error: {e}")
+        logger.debug(f"Edit error: {e}")
 
-    # Если edit не сработал — отправляем новое сообщение (без delete!)
-    if not edited:
-        try:
-            if photo_file_id:
-                await query.message.answer_photo(
-                    photo_file_id,
-                    caption=text,
-                    reply_markup=markup,
-                    parse_mode="HTML",
-                )
-            else:
-                await query.message.answer(
-                    text,
-                    reply_markup=markup,
-                    parse_mode="HTML",
-                )
-        except Exception as e:
-            logger.error(f"safe_render fallback: {e}")
-            return
-
-    # Обновляем кэш
-    _RENDER_CACHE[key] = (text_hash, markup_hash, now)
-
-    # Чистим старые записи (раз в 100 рендеров)
-    if len(_RENDER_CACHE) > 1000:
-        cutoff = now - _RENDER_TTL
-        for k in list(_RENDER_CACHE.keys()):
-            if _RENDER_CACHE[k][2] < cutoff:
-                del _RENDER_CACHE[k]
+    # Если редактирование невозможно (сообщение старое/удалено) — шлем новое
+    try:
+        if photo_file_id:
+            await query.message.answer_photo(
+                photo_file_id,
+                caption=text,
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
+        else:
+            await query.message.answer(
+                text,
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
+    except Exception as e:
+        logger.error(f"safe_render fallback: {e}")
 
 
 async def safe_send(
