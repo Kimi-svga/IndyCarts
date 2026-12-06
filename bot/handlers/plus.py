@@ -1,4 +1,4 @@
-"""Indy+ подписка: меню, оплата звёздами, оплата монетами."""
+"""Indy+ подписка: меню, оплата звёздами, оплата монетами, ежедневный кейс."""
 
 from datetime import datetime, timedelta
 
@@ -8,13 +8,14 @@ from aiogram.types import (
     PreCheckoutQuery, SuccessfulPayment,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from sqlalchemy import select
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main import MainMenu, get_back_menu
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
 from core.logger import setup_logger
-from db.models import Subscription, SubscriptionPayment, User
+from db.models import Subscription, SubscriptionPayment, User, UserCard, Card
 from db.session import AsyncSessionLocal
 
 router = Router()
@@ -46,6 +47,12 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
 
     if is_plus:
         days_left = (user.plus_expires_at - datetime.utcnow()).days
+        
+        # Проверяем, брал ли он кейс сегодня
+        today = datetime.utcnow().date()
+        daily_claimed = user.last_plus_case_at and user.last_plus_case_at.date() == today
+        daily_text = "✅ Получен сегодня" if daily_claimed else "🎁 Доступен!"
+
         text = (
             f"💎 <b>Indy+ активна</b>\n\n"
             f"📅 До: <b>{user.plus_expires_at.strftime('%d.%m.%Y')}</b>\n"
@@ -57,9 +64,13 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"🎯 Комиссия аукциона {settings.PLUS_AUCTION_COMMISSION}%\n"
             f"🍀 +10% к дропу редких\n"
             f"💬 Приоритетная поддержка\n"
-            f"🎁 Эксклюзивная карта каждый месяц"
+            f"🏰 +10% к очкам клана в Кубке\n\n"
+            f"🎁 <b>Ежедневный кейс:</b> {daily_text}"
         )
         b = InlineKeyboardBuilder()
+        if not daily_claimed:
+            b.button(text="🎁 Открыть ежедневный кейс", callback_data="plus_daily_case")
+        
         b.button(text=f"💎 Продлить за {PLUS_PRICE_STARS} ⭐", callback_data="plus_buy_stars")
         b.button(text=f"🪙 Продлить за {PLUS_PRICE_COINS:,} монет", callback_data="plus_buy_coins")
         b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
@@ -82,6 +93,10 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"Вместо 10%. Продавать выгоднее в 2 раза.\n\n"
             f"🍀 <b>+10% к дропу редких карт</b>\n"
             f"Legendary, Limited — выпадают чаще.\n\n"
+            f"🎁 <b>Ежедневный кейс с редкой картой</b>\n"
+            f"Заходи каждый день и получай бонус.\n\n"
+            f"🏰 <b>+10% к очкам клана</b>\n"
+            f"Твоя команда быстрее качает Кубок Конструкторов.\n\n"
             f"🎁 <b>Эксклюзивная карта каждый месяц</b>\n"
             f"Только для подписчиков. Не купить за монеты.\n\n"
             f"💬 <b>Приоритетная поддержка</b>\n"
@@ -111,6 +126,49 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
 async def cb_plus_menu(query: CallbackQuery) -> None:
     await safe_answer(query)
     await _render_plus_menu(query)
+
+
+# ─── Ежедневный кейс ───
+
+@router.callback_query(F.data == "plus_daily_case")
+async def cb_plus_daily_case(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id).with_for_update()
+        )).scalar_one_or_none()
+        
+        if not user or user.plus_tier != "indy_plus":
+            return await safe_answer(query, "❌ Только для Indy+", show_alert=True)
+            
+        today = datetime.utcnow().date()
+        if user.last_plus_case_at and user.last_plus_case_at.date() == today:
+            return await safe_answer(query, "⏳ Ты уже получал кейс сегодня", show_alert=True)
+            
+        # Выдаем случайную карту (например, из пула "Rare" и выше)
+        card = (await session.execute(
+            select(Card).where(Card.rarity.in_(["rare", "epic", "mythic", "legendary"]), Card.is_active == True).order_by(func.random()).limit(1)
+        )).scalar_one_or_none()
+        
+        if not card:
+            return await safe_answer(query, "❌ Нет доступных карт", show_alert=True)
+            
+        session.add(UserCard(user_id=user.id, card_id=card.id, acquired_price=0))
+        user.last_plus_case_at = datetime.utcnow()
+        await session.commit()
+        
+        card_name = card.name
+        card_rarity = card.rarity
+        card_image = card.image_file_id
+
+    await safe_render(
+        query,
+        f"🎁 <b>Твой ежедневный кейс!</b>\n\n"
+        f"Тебе выпала карта:\n"
+        f"🃏 <b>{card_name}</b> ({card_rarity.capitalize()})",
+        photo_file_id=card_image,
+    )
 
 
 # ─── Оплата звёздами ───
@@ -302,4 +360,4 @@ async def _activate_plus(
         except Exception:
             pass
 
-    logger.info(f"💎 Indy+ активирован: user_id={user_id}, method={method}") 
+    logger.info(f"💎 Indy+ активирован: user_id={user_id}, method={method}")
