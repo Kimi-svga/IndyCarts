@@ -16,7 +16,7 @@ from bot.keyboards.main import MainMenu, get_main_menu
 from bot.utils.main_menu import build_main_menu_text
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
-from core.constants import RESERVED_USERNAMES, USERNAME_PATTERN
+from core.constants import RESERVED_USERNAMES, USERNAME_PATTERN, REFERRAL_BONUS_MONEY, REFERRAL_BONUS_ATTEMPTS
 from core.logger import setup_logger
 from db.models import Referral, User
 from db.session import AsyncSessionLocal
@@ -27,12 +27,10 @@ CHANNEL_ID = "@IndyCarts"
 
 
 class RegState(StatesGroup):
-    """Состояние регистрации."""
     waiting_username = State()
 
 
 async def is_subscribed(bot: Bot, user_id: int) -> bool:
-    """Проверяет подписку на канал."""
     try:
         member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=user_id)
         return member.status in ("member", "administrator", "creator")
@@ -41,32 +39,29 @@ async def is_subscribed(bot: Bot, user_id: int) -> bool:
 
 
 def subscribe_keyboard() -> InlineKeyboardMarkup:
-    """Клавиатура подписки."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📢 Подписаться", url="https://t.me/IndyCarts")],
         [InlineKeyboardButton(text="✅ Я подписался", callback_data="check_sub")],
     ])
 
 
+# 🔥 ВАЖНО: Deep link handler ДОЛЖЕН БЫТЬ ПЕРВЫМ [citation:9][citation:14]
 @router.message(CommandStart(deep_link=True))
-async def cmd_start_deeplink(
-    message: Message,
-    command: CommandObject,
-    state: FSMContext,
-) -> None:
+async def cmd_start_deeplink(message: Message, command: CommandObject, state: FSMContext) -> None:
     """Обработка /start с реферальной ссылкой."""
     payload = command.args
-    logger.info(f"Deep link payload: {payload}")
+    logger.info(f"🔗 Deep link payload: {payload} (user: {message.from_user.id})")
 
     referrer_id = None
-    if payload:
+    if payload and payload.startswith("ref_"):
         try:
-            if payload.startswith("ref_"):
-                referrer_id = int(payload.replace("ref_", ""))
-            else:
-                referrer_id = int(payload)
-        except (ValueError, AttributeError):
+            referrer_id = int(payload.replace("ref_", ""))
+        except ValueError:
             referrer_id = None
+
+    # Сохраняем реферера в состояние СРАЗУ, даже если не подписан
+    if referrer_id:
+        await state.update_data(referrer_id=referrer_id)
 
     await _start_logic(message, state, referrer_id)
 
@@ -77,12 +72,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
     await _start_logic(message, state, None)
 
 
-async def _start_logic(
-    message: Message,
-    state: FSMContext,
-    referrer_id: int | None,
-) -> None:
-    """Общая логика /start."""
+async def _start_logic(message: Message, state: FSMContext, referrer_id: int | None) -> None:
     if not await is_subscribed(message.bot, message.from_user.id):
         await message.answer(
             "🏁 <b>Добро пожаловать в Indy Carts!</b>\n\n"
@@ -103,14 +93,17 @@ async def _start_logic(
             text = await build_main_menu_text(user, session)
         await message.answer(
             text,
-            reply_markup=get_main_menu(
-                is_owner=message.from_user.id in settings.OWNER_IDS
-            ),
+            reply_markup=get_main_menu(is_owner=message.from_user.id in settings.OWNER_IDS),
             parse_mode="HTML",
         )
         return
 
-    await state.update_data(referrer_id=referrer_id)
+    # Достаем реферера из FSM (если он не подписан, он уже сохранен)
+    data = await state.get_data()
+    saved_ref = data.get("referrer_id") or referrer_id
+    if saved_ref:
+        await state.update_data(referrer_id=saved_ref)
+
     await state.set_state(RegState.waiting_username)
     await message.answer(
         "🏁 <b>Добро пожаловать!</b>\n\n"
@@ -121,9 +114,7 @@ async def _start_logic(
 
 @router.callback_query(F.data == "check_sub")
 async def cb_check_sub(query: CallbackQuery, state: FSMContext) -> None:
-    """Проверка подписки."""
     await safe_answer(query)
-
     if not await is_subscribed(query.bot, query.from_user.id):
         await safe_answer(query, "❌ Ты ещё не подписан!", show_alert=True)
         return
@@ -136,23 +127,15 @@ async def cb_check_sub(query: CallbackQuery, state: FSMContext) -> None:
     if user is not None:
         async with AsyncSessionLocal() as session:
             text = await build_main_menu_text(user, session)
-        await safe_render(
-            query,
-            text,
-            get_main_menu(is_owner=query.from_user.id in settings.OWNER_IDS),
-        )
+        await safe_render(query, text, get_main_menu(is_owner=query.from_user.id in settings.OWNER_IDS))
         return
 
     await state.set_state(RegState.waiting_username)
-    await safe_render(
-        query,
-        "✅ Подписка подтверждена!\n\nПридумай игровой ник (3–20 символов, латиница):",
-    )
+    await safe_render(query, "✅ Подписка подтверждена!\n\nПридумай игровой ник (3–20 символов, латиница):")
 
 
 @router.message(RegState.waiting_username, F.text.regexp(USERNAME_PATTERN))
 async def handle_username(message: Message, state: FSMContext) -> None:
-    """Регистрация с реферальной наградой."""
     username = message.text.strip()
     norm = username.lower()
 
@@ -162,6 +145,7 @@ async def handle_username(message: Message, state: FSMContext) -> None:
 
     data = await state.get_data()
     referrer_id = data.get("referrer_id")
+    await state.clear()
 
     async with AsyncSessionLocal() as session:
         existing = (await session.execute(
@@ -187,8 +171,9 @@ async def handle_username(message: Message, state: FSMContext) -> None:
 
         ref_text = ""
         if referrer_id is not None:
+            # Ищем реферера по telegram_id (так надежнее) [citation:6][citation:14]
             referrer = (await session.execute(
-                select(User).where(User.id == referrer_id)
+                select(User).where(User.telegram_id == referrer_id)
             )).scalar_one_or_none()
 
             if referrer is not None and referrer.id != new_user.id:
@@ -202,18 +187,18 @@ async def handle_username(message: Message, state: FSMContext) -> None:
                         referred_id=new_user.id,
                         rewarded=True,
                     ))
-                    referrer.balance += settings.REFERRAL_BONUS_MONEY
-                    referrer.daily_attempts += settings.REFERRAL_BONUS_ATTEMPTS
+                    referrer.balance += REFERRAL_BONUS_MONEY
+                    referrer.daily_attempts += REFERRAL_BONUS_ATTEMPTS
                     referrer.referral_count += 1
 
-                    new_user.balance += settings.REFERRAL_BONUS_MONEY
-                    new_user.daily_attempts += settings.REFERRAL_BONUS_ATTEMPTS
+                    new_user.balance += REFERRAL_BONUS_MONEY
+                    new_user.daily_attempts += REFERRAL_BONUS_ATTEMPTS
 
                     await session.commit()
                     ref_text = (
                         f"\n\n👥 <b>По приглашению</b>\n"
-                        f"💰 +{settings.REFERRAL_BONUS_MONEY} монет\n"
-                        f"🎴 +{settings.REFERRAL_BONUS_ATTEMPTS} попытка"
+                        f"💰 +{REFERRAL_BONUS_MONEY} монет\n"
+                        f"🎴 +{REFERRAL_BONUS_ATTEMPTS} попытка"
                     )
 
                     try:
@@ -221,16 +206,13 @@ async def handle_username(message: Message, state: FSMContext) -> None:
                             referrer.telegram_id,
                             f"👥 <b>Новый реферал!</b>\n\n"
                             f"@{username} присоединился по твоей ссылке.\n"
-                            f"💰 +{settings.REFERRAL_BONUS_MONEY} монет\n"
-                            f"🎴 +{settings.REFERRAL_BONUS_ATTEMPTS} попытка",
+                            f"💰 +{REFERRAL_BONUS_MONEY} монет\n"
+                            f"🎴 +{REFERRAL_BONUS_ATTEMPTS} попытка",
                             parse_mode="HTML",
                         )
                     except Exception:
                         pass
 
-    await state.clear()
-
-    # Приветствие
     await message.answer(
         f"✅ <b>@{username}</b>, ты в игре!\n\n"
         f"💰 {settings.DAILY_MONEY} монет\n"
@@ -238,12 +220,10 @@ async def handle_username(message: Message, state: FSMContext) -> None:
         parse_mode="HTML",
     )
 
-    # Главное меню
     from bot.handlers.menu import show_main_menu
     await show_main_menu(message)
 
 
 @router.message(RegState.waiting_username)
 async def handle_bad_username(message: Message) -> None:
-    """Неверный формат ника."""
-    await message.answer("❌ Ник должен быть 3–20 символов, латиница, начинаться с буквы.") 
+    await message.answer("❌ Ник должен быть 3–20 символов, латиница, начинаться с буквы.")
