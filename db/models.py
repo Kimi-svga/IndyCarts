@@ -95,9 +95,7 @@ class User(Base):
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
  
     last_plus_case_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        # НОВЫЕ ПОЛЯ
-    is_craft: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
-    in_storage: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    
 # ═════════════════════════════════════════════
 # КАРТЫ И КОЛЛЕКЦИИ
 # ═════════════════════════════════════════════
@@ -168,6 +166,10 @@ class UserCard(Base):
     is_cursed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     cursed_debt: Mapped[int] = mapped_column(BigInteger, default=0)
 
+
+    # НОВЫЕ ПОЛЯ
+    is_craft: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    in_storage: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 
 class PriceHistory(Base):
     __tablename__ = "price_history"
