@@ -171,10 +171,8 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
         b.button(text="💰 Продать", callback_data=f"sll_{first_uc_id}")
         b.adjust(5, 2, 1, 1)
 
-    # 👇 НОВЫЕ КНОПКИ: Защита от крафта и Хранилище
-    protect_text = "🔒 Запретить крафт" if is_craftable else "🔓 Разрешить крафт"
+    # 👇 ОДНА КНОПКА: Хранилище (оно же защита от крафта)
     storage_text = "📤 Из хранилища" if in_storage else "📦 В хранилище"
-    b.button(text=protect_text, callback_data=f"crafttoggle_{first_uc_id}")
     b.button(text=storage_text, callback_data=f"storagetoggle_{first_uc_id}")
 
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
@@ -212,32 +210,8 @@ async def cb_card_nav(query: CallbackQuery) -> None:
 
 
 # ═════════════════════════════════════════════
-# ЗАЩИТА ОТ КРАФТА И ХРАНИЛИЩЕ
+# ХРАНИЛИЩЕ (ЗАЩИТА ОТ КРАФТА)
 # ═════════════════════════════════════════════
-
-@router.callback_query(F.data.startswith("crafttoggle_"))
-async def cb_craft_toggle(query: CallbackQuery) -> None:
-    await safe_answer(query)
-    uc_id = int(query.data.replace("crafttoggle_", ""))
-    
-    async with AsyncSessionLocal() as session:
-        uc = await session.get(UserCard, uc_id)
-        if not uc:
-            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
-        
-        user = (await session.execute(
-            select(User).where(User.telegram_id == query.from_user.id)
-        )).scalar_one_or_none()
-        
-        if not user or uc.user_id != user.id:
-            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
-        
-        uc.is_craft = not uc.is_craft
-        await session.commit()
-        status = "разрешена" if uc.is_craft else "запрещена"
-    
-    await safe_answer(query, f"✅ Карта {status} для крафта!", show_alert=True)
-
 
 @router.callback_query(F.data.startswith("storagetoggle_"))
 async def cb_storage_toggle(query: CallbackQuery) -> None:
@@ -247,20 +221,33 @@ async def cb_storage_toggle(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         uc = await session.get(UserCard, uc_id)
         if not uc:
-            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
+            return await query.answer("❌ Карта не найдена", show_alert=True)
         
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
         
         if not user or uc.user_id != user.id:
-            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
+            return await query.answer("❌ Это не твоя карта", show_alert=True)
         
+        # Получаем название карты для уведомления
+        card = await session.get(Card, uc.card_id)
+        card_name = card.name if card else "Карта"
+        
+        # Переключаем хранилище
         uc.in_storage = not uc.in_storage
+        
+        # Автоматически ставим/снимаем защиту от крафта
+        uc.is_craft = not uc.in_storage  # Если в хранилище — нельзя крафтить
+        
         await session.commit()
-        status = "в хранилище" if uc.in_storage else "в коллекции"
+        
+        if uc.in_storage:
+            status = "перемещена в хранилище (защищена от крафта)"
+        else:
+            status = "возвращена в коллекцию"
     
-    await safe_answer(query, f"✅ Карта {status}!", show_alert=True)
+    await query.answer(f"✅ Карта «{card_name}» {status}!", show_alert=True)
 
 
 # ═════════════════════════════════════════════
@@ -369,7 +356,7 @@ async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> No
 
 
 # ═════════════════════════════════════════════
-# ХРАНИЛИЩЕ
+# ХРАНИЛИЩЕ (СПИСОК)
 # ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "storage"))
