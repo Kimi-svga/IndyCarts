@@ -95,6 +95,9 @@ class User(Base):
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
  
     last_plus_case_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+        # НОВЫЕ ПОЛЯ
+    is_craft: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    in_storage: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 # ═════════════════════════════════════════════
 # КАРТЫ И КОЛЛЕКЦИИ
 # ═════════════════════════════════════════════
