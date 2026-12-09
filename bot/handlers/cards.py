@@ -1,4 +1,4 @@
-"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние, прогресс."""
+"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние, прогресс, хранилище."""
 
 from datetime import datetime, timedelta
 
@@ -70,7 +70,10 @@ async def _get_grouped_cards(user_id: int, rarity: str = "all") -> list:
                 func.min(UserCard.id).label("first_uc_id"),
             )
             .join(UserCard, UserCard.card_id == Card.id)
-            .where(UserCard.user_id == user_id)
+            .where(
+                UserCard.user_id == user_id,
+                UserCard.in_storage == False,  # 👈 Не показываем из хранилища
+            )
             .group_by(Card.id)
             .order_by(Card.rarity, Card.name)
         )
@@ -121,6 +124,10 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
     async with AsyncSessionLocal() as session:
         change = await get_price_change(session, card.id, hours=24)
         ownership = await get_ownership(session, card.id)
+        uc = await session.get(UserCard, first_uc_id) if first_uc_id else None
+
+    is_craftable = uc.is_craft if uc else True
+    in_storage = uc.in_storage if uc else False
 
     change_text = format_change(change)
     ownership_text = format_ownership(ownership)
@@ -164,6 +171,12 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
         b.button(text="💰 Продать", callback_data=f"sll_{first_uc_id}")
         b.adjust(5, 2, 1, 1)
 
+    # 👇 НОВЫЕ КНОПКИ: Защита от крафта и Хранилище
+    protect_text = "🔒 Запретить крафт" if is_craftable else "🔓 Разрешить крафт"
+    storage_text = "📤 Из хранилища" if in_storage else "📦 В хранилище"
+    b.button(text=protect_text, callback_data=f"crafttoggle_{first_uc_id}")
+    b.button(text=storage_text, callback_data=f"storagetoggle_{first_uc_id}")
+
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
 
     await safe_render(query, text, b.as_markup(), photo_file_id=card.image_file_id)
@@ -196,6 +209,58 @@ async def cb_card_nav(query: CallbackQuery) -> None:
         return
 
     await show_card(query, rows, index, rarity)
+
+
+# ═════════════════════════════════════════════
+# ЗАЩИТА ОТ КРАФТА И ХРАНИЛИЩЕ
+# ═════════════════════════════════════════════
+
+@router.callback_query(F.data.startswith("crafttoggle_"))
+async def cb_craft_toggle(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    uc_id = int(query.data.replace("crafttoggle_", ""))
+    
+    async with AsyncSessionLocal() as session:
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
+        
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user or uc.user_id != user.id:
+            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
+        
+        uc.is_craft = not uc.is_craft
+        await session.commit()
+        status = "разрешена" if uc.is_craft else "запрещена"
+    
+    await safe_answer(query, f"✅ Карта {status} для крафта!", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("storagetoggle_"))
+async def cb_storage_toggle(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    uc_id = int(query.data.replace("storagetoggle_", ""))
+    
+    async with AsyncSessionLocal() as session:
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
+        
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user or uc.user_id != user.id:
+            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
+        
+        uc.in_storage = not uc.in_storage
+        await session.commit()
+        status = "в хранилище" if uc.in_storage else "в коллекции"
+    
+    await safe_answer(query, f"✅ Карта {status}!", show_alert=True)
 
 
 # ═════════════════════════════════════════════
@@ -304,6 +369,49 @@ async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> No
 
 
 # ═════════════════════════════════════════════
+# ХРАНИЛИЩЕ
+# ═════════════════════════════════════════════
+
+@router.callback_query(CardsMenu.filter(F.action == "storage"))
+async def cb_storage_menu(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user:
+            return await safe_render(query, "❌ Сначала /start")
+        
+        rows = (await session.execute(
+            select(Card, UserCard.id)
+            .join(UserCard, UserCard.card_id == Card.id)
+            .where(UserCard.user_id == user.id, UserCard.in_storage == True)
+            .limit(20)
+        )).all()
+    
+    if not rows:
+        return await safe_render(
+            query, 
+            "📦 <b>Хранилище пусто</b>\n\nСюда можно убирать карты, чтобы они не мешали в коллекции.",
+            get_cards_menu()
+        )
+    
+    text = "📦 <b>Твоё хранилище</b>\n\n"
+    for card, uc_id in rows:
+        text += f"🃏 {card.name} (<code>{uc_id}</code>)\n"
+    
+    text += "\n<i>Нажми на карту в коллекции, чтобы убрать её из хранилища.</i>"
+    
+    b = InlineKeyboardBuilder()
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.adjust(1)
+    
+    await safe_render(query, text, b.as_markup())
+
+
+# ═════════════════════════════════════════════
 # ТОП РЕДКИХ
 # ═════════════════════════════════════════════
 
@@ -315,11 +423,7 @@ async def cb_rarest(query: CallbackQuery) -> None:
         rarest = await get_rarest_cards(session, limit=10)
 
     if not rarest:
-        await safe_render(
-            query,
-            "🏆 <b>Пока нет данных</b>",
-            get_cards_menu(),
-        )
+        await safe_render(query, "🏆 <b>Пока нет данных</b>", get_cards_menu())
         return
 
     medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
