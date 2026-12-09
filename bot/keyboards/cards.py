@@ -1,4 +1,4 @@
-"""Клавиатуры карт: меню, фильтр, слияние."""
+"""Клавиатуры карт: меню, фильтр, слияние, хранилище."""
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardMarkup
@@ -10,7 +10,7 @@ from bot.keyboards.main import MainMenu
 class CardsMenu(CallbackData, prefix="cards"):
     """Меню карт."""
     action: str
-    index: int = 0  # Для пагинации
+    index: int = 0
 
 
 class CardsFilter(CallbackData, prefix="cflt"):
@@ -19,7 +19,7 @@ class CardsFilter(CallbackData, prefix="cflt"):
 
 
 def get_cards_menu() -> InlineKeyboardMarkup:
-    """Меню карт: коллекция, дроп, прогресс, тираж, слияние, топ редких, крафт."""
+    """Меню карт: коллекция, дроп, прогресс, тираж, хранилище, слияние, топ редких, крафт."""
     b = InlineKeyboardBuilder()
     b.button(text="🃏 Моя коллекция", callback_data=CardsMenu(action="my"))
     b.button(text="🎴 Дроп", callback_data=CardsMenu(action="drop"))
@@ -28,6 +28,7 @@ def get_cards_menu() -> InlineKeyboardMarkup:
     # Новые фичи
     b.button(text="📊 Прогресс коллекции", callback_data=CardsMenu(action="progress"))
     b.button(text="📜 Ограниченный тираж", callback_data=CardsMenu(action="limited"))
+    b.button(text="📦 Хранилище", callback_data=CardsMenu(action="storage"))
     
     b.button(text="🏆 Топ редких", callback_data=CardsMenu(action="rarest"))
     b.button(text="🔀 Слияние", callback_data=CardsMenu(action="merge"))
