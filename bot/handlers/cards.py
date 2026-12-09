@@ -31,6 +31,11 @@ class TradeState(StatesGroup):
     waiting_username = State()
 
 
+class StorageState(StatesGroup):
+    waiting_count = State()    # сколько карт положить
+    waiting_return = State()   # какую карту вернуть
+
+
 # ═════════════════════════════════════════════
 # МЕНЮ КАРТ
 # ═════════════════════════════════════════════
@@ -171,9 +176,11 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
         b.button(text="💰 Продать", callback_data=f"sll_{first_uc_id}")
         b.adjust(5, 2, 1, 1)
 
-    # 👇 ОДНА КНОПКА: Хранилище (оно же защита от крафта)
-    storage_text = "📤 Из хранилища" if in_storage else "📦 В хранилище"
-    b.button(text=storage_text, callback_data=f"storagetoggle_{first_uc_id}")
+    # 👇 КНОПКА ХРАНИЛИЩА
+    if in_storage:
+        b.button(text="📤 Вернуть из хранилища", callback_data=f"storagereturn_{first_uc_id}")
+    else:
+        b.button(text="📦 В хранилище", callback_data=f"storagetoggle_{first_uc_id}")
 
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
 
@@ -210,11 +217,12 @@ async def cb_card_nav(query: CallbackQuery) -> None:
 
 
 # ═════════════════════════════════════════════
-# ХРАНИЛИЩЕ (ЗАЩИТА ОТ КРАФТА)
+# ХРАНИЛИЩЕ (НОВАЯ ЛОГИКА)
 # ═════════════════════════════════════════════
 
 @router.callback_query(F.data.startswith("storagetoggle_"))
-async def cb_storage_toggle(query: CallbackQuery) -> None:
+async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
+    """Игрок нажал «В хранилище» у карты. Спрашиваем, сколько положить."""
     await safe_answer(query)
     uc_id = int(query.data.replace("storagetoggle_", ""))
     
@@ -230,24 +238,117 @@ async def cb_storage_toggle(query: CallbackQuery) -> None:
         if not user or uc.user_id != user.id:
             return await query.answer("❌ Это не твоя карта", show_alert=True)
         
-        # Получаем название карты для уведомления
         card = await session.get(Card, uc.card_id)
         card_name = card.name if card else "Карта"
         
-        # Переключаем хранилище
-        uc.in_storage = not uc.in_storage
+        # Считаем, сколько таких карт у игрока (не в хранилище)
+        count = (await session.execute(
+            select(func.count(UserCard.id)).where(
+                UserCard.user_id == user.id,
+                UserCard.card_id == uc.card_id,
+                UserCard.in_storage == False
+            )
+        )).scalar() or 0
+    
+    if count <= 1:
+        # Если карта одна — просто переносим
+        async with AsyncSessionLocal() as session:
+            uc = await session.get(UserCard, uc_id)
+            uc.in_storage = True
+            uc.is_craft = False
+            await session.commit()
         
-        # Автоматически ставим/снимаем защиту от крафта
-        uc.is_craft = not uc.in_storage  # Если в хранилище — нельзя крафтить
+        return await query.answer(f"✅ Карта «{card_name}» перемещена в хранилище!", show_alert=True)
+    
+    # Если карт несколько — спрашиваем количество
+    await state.update_data(storage_uc_id=uc_id, storage_card_name=card_name, storage_max=count)
+    await state.set_state(StorageState.waiting_count)
+    
+    b = InlineKeyboardBuilder()
+    b.button(text="🔙 Отмена", callback_data="crd_0_all")
+    
+    await safe_render(
+        query,
+        f"📦 <b>В хранилище</b>\n\n"
+        f"У тебя <b>{count}</b> карт «{card_name}».\n"
+        f"Сколько переместить в хранилище?",
+        b.as_markup()
+    )
+
+
+@router.message(StorageState.waiting_count, F.text)
+async def handle_storage_count(message: Message, state: FSMContext) -> None:
+    """Игрок ввел количество карт для хранилища."""
+    try:
+        amount = int(message.text.strip())
+    except ValueError:
+        return await message.answer("❌ Введи число")
+    
+    data = await state.get_data()
+    uc_id = data.get("storage_uc_id")
+    card_name = data.get("storage_card_name")
+    max_count = data.get("storage_max", 1)
+    await state.clear()
+    
+    if amount < 1 or amount > max_count:
+        return await message.answer(f"❌ Введи число от 1 до {max_count}")
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user:
+            return
+        
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return
+        
+        # Берем карты, которые не в хранилище
+        cards = (await session.execute(
+            select(UserCard).where(
+                UserCard.user_id == user.id,
+                UserCard.card_id == uc.card_id,
+                UserCard.in_storage == False
+            ).limit(amount)
+        )).scalars().all()
+        
+        for c in cards:
+            c.in_storage = True
+            c.is_craft = False
         
         await session.commit()
-        
-        if uc.in_storage:
-            status = "перемещена в хранилище (защищена от крафта)"
-        else:
-            status = "возвращена в коллекцию"
     
-    await query.answer(f"✅ Карта «{card_name}» {status}!", show_alert=True)
+    await message.answer(f"✅ <b>{amount}</b> карт «{card_name}» перемещено в хранилище!")
+
+
+@router.callback_query(F.data.startswith("storagereturn_"))
+async def cb_storage_return(query: CallbackQuery, state: FSMContext) -> None:
+    """Игрок нажал «Вернуть из хранилища» у карты."""
+    await safe_answer(query)
+    uc_id = int(query.data.replace("storagereturn_", ""))
+    
+    async with AsyncSessionLocal() as session:
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return await query.answer("❌ Карта не найдена", show_alert=True)
+        
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user or uc.user_id != user.id:
+            return await query.answer("❌ Это не твоя карта", show_alert=True)
+        
+        card = await session.get(Card, uc.card_id)
+        card_name = card.name if card else "Карта"
+        
+        uc.in_storage = False
+        uc.is_craft = True
+        await session.commit()
+    
+    await query.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!", show_alert=True)
 
 
 # ═════════════════════════════════════════════
@@ -360,7 +461,7 @@ async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> No
 # ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "storage"))
-async def cb_storage_menu(query: CallbackQuery) -> None:
+async def cb_storage_menu(query: CallbackQuery, state: FSMContext) -> None:
     await safe_answer(query)
     
     async with AsyncSessionLocal() as session:
@@ -386,16 +487,57 @@ async def cb_storage_menu(query: CallbackQuery) -> None:
         )
     
     text = "📦 <b>Твоё хранилище</b>\n\n"
-    for card, uc_id in rows:
-        text += f"🃏 {card.name} (<code>{uc_id}</code>)\n"
+    for i, (card, uc_id) in enumerate(rows, 1):
+        text += f"{i}. 🃏 {card.name} (<code>{uc_id}</code>)\n"
     
-    text += "\n<i>Нажми на карту в коллекции, чтобы убрать её из хранилища.</i>"
+    text += "\n<i>Введи номер карты, чтобы вернуть её в коллекцию:</i>"
+    
+    await state.set_state(StorageState.waiting_return)
+    await state.update_data(storage_list=[uc_id for _, uc_id in rows])
     
     b = InlineKeyboardBuilder()
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
     b.adjust(1)
     
     await safe_render(query, text, b.as_markup())
+
+
+@router.message(StorageState.waiting_return, F.text)
+async def handle_storage_return(message: Message, state: FSMContext) -> None:
+    """Игрок ввел номер карты для возврата."""
+    data = await state.get_data()
+    storage_list = data.get("storage_list", [])
+    await state.clear()
+    
+    try:
+        index = int(message.text.strip()) - 1
+        if index < 0 or index >= len(storage_list):
+            raise ValueError
+    except ValueError:
+        return await message.answer("❌ Неверный номер карты")
+    
+    uc_id = storage_list[index]
+    
+    async with AsyncSessionLocal() as session:
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return await message.answer("❌ Карта не найдена")
+        
+        user = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user or uc.user_id != user.id:
+            return await message.answer("❌ Это не твоя карта")
+        
+        card = await session.get(Card, uc.card_id)
+        card_name = card.name if card else "Карта"
+        
+        uc.in_storage = False
+        uc.is_craft = True
+        await session.commit()
+    
+    await message.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!")
 
 
 # ═════════════════════════════════════════════
