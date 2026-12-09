@@ -14,7 +14,6 @@ from services.drop import Drop
 
 @dataclass
 class MergeResult:
-    """Результат слияния."""
     ok: bool
     result: Optional[str] = None
     card_name: Optional[str] = None
@@ -26,12 +25,6 @@ async def merge_cards(
     user_id: int,
     rarity: str,
 ) -> MergeResult:
-    """
-    Сливает 3 карты одной редкости.
-
-    Шансы в MERGE_RULES.
-    Legendary → Limited: 20%.
-    """
     if rarity not in MERGE_RULES:
         return MergeResult(ok=False, reason="Эту редкость нельзя объединить")
 
@@ -40,13 +33,20 @@ async def merge_cards(
     stmt = (
         select(UserCard)
         .join(Card, UserCard.card_id == Card.id)
-        .where(UserCard.user_id == user_id, Card.rarity == rarity)
+        .where(
+            UserCard.user_id == user_id,
+            Card.rarity == rarity,
+            UserCard.is_craft == True,  # 👈 Только разрешенные
+        )
         .limit(3)
     )
     cards = (await session.execute(stmt)).scalars().all()
 
     if len(cards) < 3:
-        return MergeResult(ok=False, reason=f"Нужно 3 карты {rarity}")
+        return MergeResult(
+            ok=False,
+            reason=f"Нужно 3 карты {rarity} (доступных для крафта). У тебя меньше."
+        )
 
     for c in cards:
         await session.delete(c)
@@ -60,13 +60,9 @@ async def merge_cards(
                 acquired_price=new_card.current_price,
             ))
             await session.commit()
-            return MergeResult(
-                ok=True,
-                result=rule["result"],
-                card_name=new_card.name,
-            )
+            return MergeResult(ok=True, result=rule["result"], card_name=new_card.name)
         await session.commit()
         return MergeResult(ok=False, reason="Нет карт этой редкости")
 
     await session.commit()
-    return MergeResult(ok=True, result="burn") 
+    return MergeResult(ok=True, result="burn")
