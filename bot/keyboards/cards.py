@@ -104,4 +104,4 @@ def get_merge_menu() -> InlineKeyboardMarkup:
     b.button(text="🟡 Legendary ×3 → Limited (20%)", callback_data="mg_legendary")
     b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_craft"))
     b.adjust(1)
-    return b.as_markup(
+    return b.as_markup() 
