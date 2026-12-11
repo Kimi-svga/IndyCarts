@@ -1,4 +1,4 @@
-"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние, прогресс, хранилище."""
+"""Обработчики карт: коллекция, дроп, трейды, продажа, слияние, хранилище."""
 
 from datetime import datetime, timedelta
 
@@ -7,10 +7,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from sqlalchemy import func, select
+from sqlalchemy import func, select, distinct
 
 from bot.keyboards.cards import (
     CardsFilter, CardsMenu, get_cards_menu, get_filter_menu, get_merge_menu,
+    get_collection_menu, get_drop_menu, get_craft_menu, get_stats_menu,
 )
 from bot.keyboards.main import MainMenu
 from bot.utils.stable import safe_answer, safe_render
@@ -32,12 +33,12 @@ class TradeState(StatesGroup):
 
 
 class StorageState(StatesGroup):
-    waiting_count = State()    # сколько карт положить
-    waiting_return = State()   # какую карту вернуть
+    waiting_count = State()
+    waiting_return = State()
 
 
 # ═════════════════════════════════════════════
-# МЕНЮ КАРТ
+# МЕНЮ КАРТ (ПОДМЕНЮ)
 # ═════════════════════════════════════════════
 
 @router.callback_query(MainMenu.filter(F.action == "cards"))
@@ -52,21 +53,44 @@ async def cb_cards_back(query: CallbackQuery) -> None:
     await safe_render(query, "🃏 <b>Карты</b>", get_cards_menu())
 
 
-@router.callback_query(CardsMenu.filter(F.action == "my"))
-async def cb_my(query: CallbackQuery) -> None:
+@router.callback_query(CardsMenu.filter(F.action == "menu_collection"))
+async def cb_menu_collection(query: CallbackQuery) -> None:
     await safe_answer(query)
-    await safe_render(
-        query,
-        "🃏 <b>Фильтр коллекции</b>\n\nВыбери редкость:",
-        get_filter_menu(),
-    )
+    await safe_render(query, "🃏 <b>Моя коллекция</b>\n\nВыбери действие:", get_collection_menu())
+
+
+@router.callback_query(CardsMenu.filter(F.action == "menu_drop"))
+async def cb_menu_drop(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await safe_render(query, "🎴 <b>Дроп карт</b>\n\nВыбери количество:", get_drop_menu())
+
+
+@router.callback_query(CardsMenu.filter(F.action == "menu_craft"))
+async def cb_menu_craft(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await safe_render(query, "🛠 <b>Крафт и Слияние</b>\n\nВыбери действие:", get_craft_menu())
+
+
+@router.callback_query(CardsMenu.filter(F.action == "menu_stats"))
+async def cb_menu_stats(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await safe_render(query, "🏆 <b>Рейтинги и Топы</b>\n\nВыбери действие:", get_stats_menu())
 
 
 # ═════════════════════════════════════════════
-# ФИЛЬТР + СПИСОК КАРТ
+# КОЛЛЕКЦИЯ + ФИЛЬТРЫ
 # ═════════════════════════════════════════════
 
-async def _get_grouped_cards(user_id: int, rarity: str = "all") -> list:
+async def _get_all_teams() -> list:
+    """Достает уникальные команды из БД."""
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            select(distinct(Card.team)).where(Card.team.is_not(None), Card.team != "").order_by(Card.team)
+        )
+        return [row[0] for row in result.all()]
+
+
+async def _get_grouped_cards(user_id: int, rarity: str = "all", team: str = "", show_dupes: bool = False) -> list:
     async with AsyncSessionLocal() as session:
         stmt = (
             select(
@@ -77,47 +101,88 @@ async def _get_grouped_cards(user_id: int, rarity: str = "all") -> list:
             .join(UserCard, UserCard.card_id == Card.id)
             .where(
                 UserCard.user_id == user_id,
-                UserCard.in_storage == False,  # 👈 Не показываем из хранилища
+                UserCard.in_storage == False,
             )
             .group_by(Card.id)
             .order_by(Card.rarity, Card.name)
         )
+
         if rarity != "all":
             stmt = stmt.where(Card.rarity == rarity)
+        if team:
+            stmt = stmt.where(Card.team == team)
+        if show_dupes:
+            stmt = stmt.having(func.count(UserCard.id) > 1)
 
         return (await session.execute(stmt)).all()
+
+
+@router.callback_query(CardsMenu.filter(F.action == "my"))
+async def cb_my(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if not user:
+            return await safe_render(query, "❌ Сначала /start")
+        user_id = user.id
+
+    rows = await _get_grouped_cards(user_id, rarity="all")
+    
+    if not rows:
+        return await safe_render(query, "🃏 <b>Коллекция пуста</b>", get_cards_menu())
+        
+    await show_card(query, rows, 0, "all")
+
+
+@router.callback_query(F.data == "open_filters")
+async def cb_open_filters(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    teams = await _get_all_teams()
+    await safe_render(query, "⚙️ <b>Фильтры</b>\n\nВыбери, что показать:", get_filter_menu(teams))
+
+
+@router.callback_query(F.data == "reset_filters")
+async def cb_reset_filters(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await cb_my(query)
 
 
 @router.callback_query(CardsFilter.filter())
 async def cb_filter(query: CallbackQuery, callback_data: CardsFilter) -> None:
     await safe_answer(query)
-    rarity = callback_data.rarity
-
+    
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
 
         if user is None:
-            await safe_render(query, "❌ Сначала /start")
-            return
-
+            return await safe_render(query, "❌ Сначала /start")
         user_id = user.id
 
-    rows = await _get_grouped_cards(user_id, rarity)
+    rows = await _get_grouped_cards(
+        user_id, 
+        rarity=callback_data.rarity, 
+        team=callback_data.team, 
+        show_dupes=callback_data.show_dupes
+    )
 
     if not rows:
+        teams = await _get_all_teams()
         await safe_render(
             query,
-            f"🃏 <b>Нет карт</b> ({RARITY_NAMES.get(rarity, 'Все')})",
-            get_filter_menu(),
+            "🃏 <b>Ничего не найдено</b>\n\nПопробуй другой фильтр.",
+            get_filter_menu(teams),
         )
         return
 
-    await show_card(query, rows, 0, rarity)
+    await show_card(query, rows, 0, callback_data.rarity, callback_data.team, callback_data.show_dupes)
 
 
-async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = "all") -> None:
+async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = "all", team: str = "", show_dupes: bool = False) -> None:
     if index < 0:
         index = 0
     if index >= len(rows):
@@ -152,18 +217,16 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
         f"Карта <b>{index + 1}</b> из <b>{len(rows)}</b>"
     )
 
+    filter_suffix = f"{rarity}|{team}|{int(show_dupes)}"
+
     b = InlineKeyboardBuilder()
-    b.button(text="⏮", callback_data=f"crd_0_{rarity}" if index > 0 else "noop")
-    b.button(text="⬅️", callback_data=f"crd_{index - 1}_{rarity}" if index > 0 else "noop")
+    if index > 0:
+        b.button(text="⏮", callback_data=f"nav_0|{filter_suffix}")
+        b.button(text="⬅️", callback_data=f"nav_{index - 1}|{filter_suffix}")
     b.button(text=f"{index + 1}/{len(rows)}", callback_data="noop")
-    b.button(
-        text="➡️",
-        callback_data=f"crd_{index + 1}_{rarity}" if index < len(rows) - 1 else "noop",
-    )
-    b.button(
-        text="⏭",
-        callback_data=f"crd_{len(rows) - 1}_{rarity}" if index < len(rows) - 1 else "noop",
-    )
+    if index < len(rows) - 1:
+        b.button(text="➡️", callback_data=f"nav_{index + 1}|{filter_suffix}")
+        b.button(text="⏭", callback_data=f"nav_{len(rows) - 1}|{filter_suffix}")
 
     b.button(text="📊 Индекс", callback_data=f"idx_{card.id}")
     b.button(text="🎁 Передать", callback_data=f"trd_{first_uc_id}")
@@ -176,53 +239,53 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
         b.button(text="💰 Продать", callback_data=f"sll_{first_uc_id}")
         b.adjust(5, 2, 1, 1)
 
-    # 👇 КНОПКА ХРАНИЛИЩА
+    b.button(text="⚙️ Фильтры", callback_data="open_filters")
+    if rarity != "all" or team or show_dupes:
+        b.button(text="🔄 Очистить фильтры", callback_data="reset_filters")
+
     if in_storage:
         b.button(text="📤 Вернуть из хранилища", callback_data=f"storagereturn_{first_uc_id}")
     else:
         b.button(text="📦 В хранилище", callback_data=f"storagetoggle_{first_uc_id}")
 
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_collection"))
 
     await safe_render(query, text, b.as_markup(), photo_file_id=card.image_file_id)
 
 
-@router.callback_query(F.data.startswith("crd_"))
+@router.callback_query(F.data.startswith("nav_"))
 async def cb_card_nav(query: CallbackQuery) -> None:
     await safe_answer(query)
-
-    parts = query.data.split("_")
-    try:
-        index = int(parts[1])
-    except (ValueError, IndexError):
-        return
-    rarity = parts[2] if len(parts) > 2 else "all"
-
+    
+    data = query.data.replace("nav_", "")
+    index_str, filter_str = data.split("|", 1)
+    index = int(index_str)
+    
+    rarity, team, show_dupes_str = filter_str.split("|")
+    show_dupes = bool(int(show_dupes_str))
+    
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
-
-        if user is None:
+        if not user:
             return
         user_id = user.id
 
-    rows = await _get_grouped_cards(user_id, rarity)
+    rows = await _get_grouped_cards(user_id, rarity, team, show_dupes)
 
     if not rows:
-        await safe_render(query, "🃏 <b>Нет карт</b>", get_filter_menu())
-        return
+        return await safe_render(query, "🃏 <b>Нет карт</b>", get_cards_menu())
 
-    await show_card(query, rows, index, rarity)
+    await show_card(query, rows, index, rarity, team, show_dupes)
 
 
 # ═════════════════════════════════════════════
-# ХРАНИЛИЩЕ (НОВАЯ ЛОГИКА)
+# ХРАНИЛИЩЕ
 # ═════════════════════════════════════════════
 
 @router.callback_query(F.data.startswith("storagetoggle_"))
 async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
-    """Игрок нажал «В хранилище» у карты. Спрашиваем, сколько положить."""
     await safe_answer(query)
     uc_id = int(query.data.replace("storagetoggle_", ""))
     
@@ -241,7 +304,6 @@ async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
         card = await session.get(Card, uc.card_id)
         card_name = card.name if card else "Карта"
         
-        # Считаем, сколько таких карт у игрока (не в хранилище)
         count = (await session.execute(
             select(func.count(UserCard.id)).where(
                 UserCard.user_id == user.id,
@@ -251,22 +313,18 @@ async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
         )).scalar() or 0
     
     if count <= 1:
-        # Если карта одна — просто переносим
         async with AsyncSessionLocal() as session:
             uc = await session.get(UserCard, uc_id)
             uc.in_storage = True
             uc.is_craft = False
             await session.commit()
-        
         return await query.answer(f"✅ Карта «{card_name}» перемещена в хранилище!", show_alert=True)
     
-    # Если карт несколько — спрашиваем количество
     await state.update_data(storage_uc_id=uc_id, storage_card_name=card_name, storage_max=count)
     await state.set_state(StorageState.waiting_count)
     
     b = InlineKeyboardBuilder()
-    b.button(text="🔙 Отмена", callback_data="crd_0_all")
-    
+    b.button(text="🔙 Отмена", callback_data="open_filters")
     await safe_render(
         query,
         f"📦 <b>В хранилище</b>\n\n"
@@ -278,7 +336,6 @@ async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
 
 @router.message(StorageState.waiting_count, F.text)
 async def handle_storage_count(message: Message, state: FSMContext) -> None:
-    """Игрок ввел количество карт для хранилища."""
     try:
         amount = int(message.text.strip())
     except ValueError:
@@ -305,7 +362,6 @@ async def handle_storage_count(message: Message, state: FSMContext) -> None:
         if not uc:
             return
         
-        # Берем карты, которые не в хранилище
         cards = (await session.execute(
             select(UserCard).where(
                 UserCard.user_id == user.id,
@@ -324,8 +380,7 @@ async def handle_storage_count(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(F.data.startswith("storagereturn_"))
-async def cb_storage_return(query: CallbackQuery, state: FSMContext) -> None:
-    """Игрок нажал «Вернуть из хранилища» у карты."""
+async def cb_storage_return(query: CallbackQuery) -> None:
     await safe_answer(query)
     uc_id = int(query.data.replace("storagereturn_", ""))
     
@@ -351,8 +406,87 @@ async def cb_storage_return(query: CallbackQuery, state: FSMContext) -> None:
     await query.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!", show_alert=True)
 
 
+@router.callback_query(CardsMenu.filter(F.action == "storage"))
+async def cb_storage_menu(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user:
+            return await safe_render(query, "❌ Сначала /start")
+        
+        rows = (await session.execute(
+            select(Card, UserCard.id)
+            .join(UserCard, UserCard.card_id == Card.id)
+            .where(UserCard.user_id == user.id, UserCard.in_storage == True)
+            .limit(20)
+        )).all()
+    
+    if not rows:
+        return await safe_render(
+            query, 
+            "📦 <b>Хранилище пусто</b>\n\nСюда можно убирать карты, чтобы они не мешали в коллекции.",
+            get_collection_menu()
+        )
+    
+    text = "📦 <b>Твоё хранилище</b>\n\n"
+    for i, (card, uc_id) in enumerate(rows, 1):
+        text += f"{i}. 🃏 {card.name} (<code>{uc_id}</code>)\n"
+    
+    text += "\n<i>Введи номер карты, чтобы вернуть её в коллекцию:</i>"
+    
+    await state.set_state(StorageState.waiting_return)
+    await state.update_data(storage_list=[uc_id for _, uc_id in rows])
+    
+    b = InlineKeyboardBuilder()
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_collection"))
+    b.adjust(1)
+    
+    await safe_render(query, text, b.as_markup())
+
+
+@router.message(StorageState.waiting_return, F.text)
+async def handle_storage_return(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    storage_list = data.get("storage_list", [])
+    await state.clear()
+    
+    try:
+        index = int(message.text.strip()) - 1
+        if index < 0 or index >= len(storage_list):
+            raise ValueError
+    except ValueError:
+        return await message.answer("❌ Неверный номер карты")
+    
+    uc_id = storage_list[index]
+    
+    async with AsyncSessionLocal() as session:
+        uc = await session.get(UserCard, uc_id)
+        if not uc:
+            return await message.answer("❌ Карта не найдена")
+        
+        user = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        
+        if not user or uc.user_id != user.id:
+            return await message.answer("❌ Это не твоя карта")
+        
+        card = await session.get(Card, uc.card_id)
+        card_name = card.name if card else "Карта"
+        
+        uc.in_storage = False
+        uc.is_craft = True
+        await session.commit()
+    
+    await message.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!")
+
+
 # ═════════════════════════════════════════════
-# ПРОГРЕСС КОЛЛЕКЦИИ
+# ПРОГРЕСС / ТИРАЖ / ТОП / ИНДЕКС
 # ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "progress"))
@@ -413,18 +547,14 @@ async def cb_collection_progress(query: CallbackQuery, callback_data: CardsMenu)
     if page < total_pages - 1:
         b.button(text="➡️", callback_data=CardsMenu(action="progress", index=page + 1).pack())
         
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_stats"))
     b.adjust(3, 1)
     
     await safe_render(query, text, b.as_markup())
 
 
-# ═════════════════════════════════════════════
-# ОГРАНИЧЕННЫЙ ТИРАЖ
-# ═════════════════════════════════════════════
-
 @router.callback_query(CardsMenu.filter(F.action == "limited"))
-async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> None:
+async def cb_limited_cards(query: CallbackQuery) -> None:
     await safe_answer(query)
     
     async with AsyncSessionLocal() as session:
@@ -438,7 +568,7 @@ async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> No
         return await safe_render(
             query,
             "📜 <b>Ограниченных тиражей пока нет</b>",
-            get_cards_menu()
+            get_stats_menu()
         )
 
     text = "📜 <b>Ограниченный тираж</b>\n\n"
@@ -450,99 +580,11 @@ async def cb_limited_cards(query: CallbackQuery, callback_data: CardsMenu) -> No
         text += f"{emoji} <b>{c.name}</b>\n   {c.issued}/{c.max_supply} · {status}\n"
 
     b = InlineKeyboardBuilder()
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_stats"))
     b.adjust(1)
     
     await safe_render(query, text, b.as_markup())
 
-
-# ═════════════════════════════════════════════
-# ХРАНИЛИЩЕ (СПИСОК)
-# ═════════════════════════════════════════════
-
-@router.callback_query(CardsMenu.filter(F.action == "storage"))
-async def cb_storage_menu(query: CallbackQuery, state: FSMContext) -> None:
-    await safe_answer(query)
-    
-    async with AsyncSessionLocal() as session:
-        user = (await session.execute(
-            select(User).where(User.telegram_id == query.from_user.id)
-        )).scalar_one_or_none()
-        
-        if not user:
-            return await safe_render(query, "❌ Сначала /start")
-        
-        rows = (await session.execute(
-            select(Card, UserCard.id)
-            .join(UserCard, UserCard.card_id == Card.id)
-            .where(UserCard.user_id == user.id, UserCard.in_storage == True)
-            .limit(20)
-        )).all()
-    
-    if not rows:
-        return await safe_render(
-            query, 
-            "📦 <b>Хранилище пусто</b>\n\nСюда можно убирать карты, чтобы они не мешали в коллекции.",
-            get_cards_menu()
-        )
-    
-    text = "📦 <b>Твоё хранилище</b>\n\n"
-    for i, (card, uc_id) in enumerate(rows, 1):
-        text += f"{i}. 🃏 {card.name} (<code>{uc_id}</code>)\n"
-    
-    text += "\n<i>Введи номер карты, чтобы вернуть её в коллекцию:</i>"
-    
-    await state.set_state(StorageState.waiting_return)
-    await state.update_data(storage_list=[uc_id for _, uc_id in rows])
-    
-    b = InlineKeyboardBuilder()
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
-    b.adjust(1)
-    
-    await safe_render(query, text, b.as_markup())
-
-
-@router.message(StorageState.waiting_return, F.text)
-async def handle_storage_return(message: Message, state: FSMContext) -> None:
-    """Игрок ввел номер карты для возврата."""
-    data = await state.get_data()
-    storage_list = data.get("storage_list", [])
-    await state.clear()
-    
-    try:
-        index = int(message.text.strip()) - 1
-        if index < 0 or index >= len(storage_list):
-            raise ValueError
-    except ValueError:
-        return await message.answer("❌ Неверный номер карты")
-    
-    uc_id = storage_list[index]
-    
-    async with AsyncSessionLocal() as session:
-        uc = await session.get(UserCard, uc_id)
-        if not uc:
-            return await message.answer("❌ Карта не найдена")
-        
-        user = (await session.execute(
-            select(User).where(User.telegram_id == message.from_user.id)
-        )).scalar_one_or_none()
-        
-        if not user or uc.user_id != user.id:
-            return await message.answer("❌ Это не твоя карта")
-        
-        card = await session.get(Card, uc.card_id)
-        card_name = card.name if card else "Карта"
-        
-        uc.in_storage = False
-        uc.is_craft = True
-        await session.commit()
-    
-    await message.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!")
-
-
-# ═════════════════════════════════════════════
-# ТОП РЕДКИХ
-# ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "rarest"))
 async def cb_rarest(query: CallbackQuery) -> None:
@@ -552,7 +594,7 @@ async def cb_rarest(query: CallbackQuery) -> None:
         rarest = await get_rarest_cards(session, limit=10)
 
     if not rarest:
-        await safe_render(query, "🏆 <b>Пока нет данных</b>", get_cards_menu())
+        await safe_render(query, "🏆 <b>Пока нет данных</b>", get_stats_menu())
         return
 
     medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
@@ -568,15 +610,11 @@ async def cb_rarest(query: CallbackQuery) -> None:
         )
 
     b = InlineKeyboardBuilder()
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_stats"))
     b.adjust(1)
 
     await safe_render(query, text, b.as_markup())
 
-
-# ═════════════════════════════════════════════
-# ИНДЕКС ЦЕН
-# ═════════════════════════════════════════════
 
 @router.callback_query(F.data.startswith("idx_"))
 async def cb_index(query: CallbackQuery) -> None:
@@ -608,12 +646,12 @@ async def cb_index(query: CallbackQuery) -> None:
         text += f"<b>{label}:</b> {format_change(change)}\n"
 
     b = InlineKeyboardBuilder()
-    b.button(text="🔙 Назад", callback_data="crd_0_all")
+    b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
     await safe_render(query, text, b.as_markup())
 
 
 # ═════════════════════════════════════════════
-# ТРЕЙД (ПЕРЕДАЧА)
+# ТРЕЙД / ПРОДАЖА / ДРОП / СЛИЯНИЕ
 # ═════════════════════════════════════════════
 
 @router.callback_query(F.data.startswith("trd_"))
@@ -624,7 +662,7 @@ async def cb_trade_start(query: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(TradeState.waiting_username)
 
     b = InlineKeyboardBuilder()
-    b.button(text="🔙 Отмена", callback_data="crd_0_all")
+    b.button(text="🔙 Отмена", callback_data=CardsMenu(action="my"))
     await safe_render(
         query,
         "🎁 <b>Передача карты</b>\n\nВведи юз получателя (без @):",
@@ -700,10 +738,6 @@ async def cb_trade_confirm(message: Message, state: FSMContext) -> None:
         pass
 
 
-# ═════════════════════════════════════════════
-# ПРОДАЖА
-# ═════════════════════════════════════════════
-
 @router.callback_query(F.data.startswith("sll_"))
 async def cb_sell(query: CallbackQuery) -> None:
     await safe_answer(query)
@@ -762,13 +796,7 @@ async def cb_sell(query: CallbackQuery) -> None:
     except Exception:
         pass
 
-    rows = await _get_grouped_cards(user_id, "all")
-
-    if not rows:
-        await safe_render(query, "🃏 <b>Коллекция пуста</b>", get_filter_menu())
-        return
-
-    await show_card(query, rows, 0, "all")
+    await cb_my(query)
 
 
 @router.callback_query(F.data.startswith("sllall_"))
@@ -842,26 +870,11 @@ async def cb_sell_all(query: CallbackQuery) -> None:
     except Exception:
         pass
 
-    rows = await _get_grouped_cards(user_id, rarity)
+    await cb_my(query)
 
-    if not rows:
-        await safe_render(
-            query,
-            f"🃏 <b>Нет карт</b> ({RARITY_NAMES.get(rarity, 'Все')})",
-            get_filter_menu(),
-        )
-        return
-
-    await show_card(query, rows, 0, rarity)
-
-
-# ═════════════════════════════════════════════
-# ДРОП (одиночный)
-# ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "drop"))
 async def cb_drop(query: CallbackQuery) -> None:
-    """Дроп карты. Попытки НЕ сбрасывает — только тратит."""
     await safe_answer(query)
 
     async with AsyncSessionLocal() as session:
@@ -885,7 +898,7 @@ async def cb_drop(query: CallbackQuery) -> None:
                 f"🎴 <b>Попытки закончились</b>\n\n"
                 f"⏳ Следующие через: <b>{hours}ч {minutes}м</b>\n\n"
                 f"Или купи в 🛒 Магазине.",
-                get_cards_menu(),
+                get_drop_menu(),
             )
             return
 
@@ -897,7 +910,7 @@ async def cb_drop(query: CallbackQuery) -> None:
         card, is_iw, is_cursed = await Drop.drop_card_with_bonus(session, drop_bonus)
 
         if card is None:
-            await safe_render(query, "❌ Нет карт в базе", get_cards_menu())
+            await safe_render(query, "❌ Нет карт в базе", get_drop_menu())
             return
 
         serial = None
@@ -967,20 +980,14 @@ async def cb_drop(query: CallbackQuery) -> None:
     b = InlineKeyboardBuilder()
     b.button(text="🎴 Ещё раз", callback_data=CardsMenu(action="drop"))
     b.button(text="🎴 Ещё раз ×10", callback_data=CardsMenu(action="drop10"))
-    b.button(text="🃏 Коллекция", callback_data=CardsMenu(action="my"))
-    b.button(text="🔙 Меню", callback_data=MainMenu(action="back"))
-    b.adjust(2, 1, 1)
+    b.button(text="🔙 В меню дропа", callback_data=CardsMenu(action="menu_drop"))
+    b.adjust(2, 1)
 
     await safe_render(query, text, b.as_markup(), photo_file_id=card_image)
 
 
-# ═════════════════════════════════════════════
-# МАССОВЫЙ ДРОП (×10)
-# ═════════════════════════════════════════════
-
 @router.callback_query(CardsMenu.filter(F.action == "drop10"))
 async def cb_drop_10(query: CallbackQuery) -> None:
-    """Массовый дроп: 10 карт за раз."""
     await safe_answer(query)
 
     async with AsyncSessionLocal() as session:
@@ -995,7 +1002,7 @@ async def cb_drop_10(query: CallbackQuery) -> None:
             return await safe_render(
                 query, 
                 f"❌ Нужно 10 попыток. У тебя {user.daily_attempts}.", 
-                get_cards_menu()
+                get_drop_menu()
             )
 
         clan, _ = await get_user_clan(session, user.id)
@@ -1039,16 +1046,11 @@ async def cb_drop_10(query: CallbackQuery) -> None:
 
     b = InlineKeyboardBuilder()
     b.button(text="🎴 Ещё раз ×10", callback_data=CardsMenu(action="drop10"))
-    b.button(text="🃏 Коллекция", callback_data=CardsMenu(action="my"))
-    b.button(text="🔙 Меню", callback_data=MainMenu(action="back"))
-    b.adjust(2, 1)
+    b.button(text="🔙 В меню дропа", callback_data=CardsMenu(action="menu_drop"))
+    b.adjust(2)
 
     await safe_render(query, text, b.as_markup())
 
-
-# ═════════════════════════════════════════════
-# СЛИЯНИЕ
-# ═════════════════════════════════════════════
 
 @router.callback_query(CardsMenu.filter(F.action == "merge"))
 async def cb_merge_menu(query: CallbackQuery) -> None:
@@ -1088,10 +1090,6 @@ async def cb_merge(query: CallbackQuery) -> None:
             get_merge_menu(),
         )
 
-
-# ═════════════════════════════════════════════
-# СЛУЖЕБНЫЙ
-# ═════════════════════════════════════════════
 
 @router.callback_query(F.data == "noop")
 async def cb_noop(query: CallbackQuery) -> None:
