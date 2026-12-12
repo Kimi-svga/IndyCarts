@@ -10,6 +10,7 @@ export type Radius = 'sharp' | 'normal' | 'round';
 export type Animations = 'on' | 'off';
 export type Background = 'asphalt' | 'coal' | 'graphite';
 export type Halloween = 'on' | 'off';
+export type Winter = 'on' | 'off';
 
 export interface Settings {
   theme: Theme;
@@ -20,6 +21,7 @@ export interface Settings {
   animations: Animations;
   background: Background;
   halloween: Halloween;
+  winter: Winter;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   animations: 'on',
   background: 'asphalt',
   halloween: 'off',
+  winter: 'off',
 };
 
 export const ACCENTS: Record<Accent, { color: string; hover: string; soft: string; label: string }> = {
@@ -136,6 +139,25 @@ export function applySettings(s: Settings): void {
     document.body.classList.remove('halloween');
   }
 
+  // ─── Зима (приоритет выше хэллоуина) ───
+  if (s.winter === 'on') {
+    document.body.classList.add('winter');
+    document.body.classList.remove('halloween');
+
+    // Акцент зависит от текущей темы
+    if (theme === 'light') {
+      root.style.setProperty('--accent', '#2c7fb8');
+      root.style.setProperty('--accent-hover', '#4aa8e0');
+      root.style.setProperty('--accent-soft', 'rgba(44, 127, 184, 0.12)');
+    } else {
+      root.style.setProperty('--accent', '#4aa8e0');
+      root.style.setProperty('--accent-hover', '#7fc8f0');
+      root.style.setProperty('--accent-soft', 'rgba(74, 168, 224, 0.15)');
+    }
+  } else {
+    document.body.classList.remove('winter');
+  }
+
   // Telegram colors
   if (window.Telegram?.WebApp) {
     try {
@@ -145,4 +167,4 @@ export function applySettings(s: Settings): void {
       // ignore
     }
   }
-}
+           } 
