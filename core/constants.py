@@ -398,3 +398,30 @@ REFERRAL_MILESTONES = {
     50: {"money": 150000, "attempts": 100},
     100: {"money": 500000, "attempts": 300},
 } 
+# ─── Зимний ивент 2.5 ───
+WINTER_EVENT_START = 12
+WINTER_EVENT_END = 31
+WINTER_OPEN_WINDOW_HOURS = 48
+
+ADVENT_REWARDS = {
+    12: ("money", 1000, "lucide:coins", "1 000 монет"),
+    13: ("attempts", 3, "lucide:ticket", "3 попытки"),
+    14: ("snowflakes", 10, "lucide:snowflake", "10 снежинок"),
+    15: ("money", 2500, "lucide:coins", "2 500 монет"),
+    16: ("attempts", 5, "lucide:ticket", "5 попыток"),
+    17: ("snowflakes", 15, "lucide:snowflake", "15 снежинок"),
+    18: ("money", 5000, "lucide:coins", "5 000 монет"),
+    19: ("snowflakes", 20, "lucide:snowflake", "20 снежинок"),
+    20: ("attempts", 7, "lucide:ticket", "7 попыток"),
+    21: ("card", "rare", "lucide:gift", "Случайная Rare-карта"),
+    22: ("snowflakes", 25, "lucide:snowflake", "25 снежинок"),
+    23: ("money", 10000, "lucide:coins", "10 000 монет"),
+    24: ("snowflakes", 30, "lucide:snowflake", "30 снежинок"),
+    25: ("card", "epic", "lucide:gift", "Случайная Epic-карта"),
+    26: ("snowflakes", 40, "lucide:snowflake", "40 снежинок"),
+    27: ("attempts", 10, "lucide:ticket", "10 попыток"),
+    28: ("money", 25000, "lucide:coins", "25 000 монет"),
+    29: ("snowflakes", 50, "lucide:snowflake", "50 снежинок"),
+    30: ("card", "legendary", "lucide:gift", "Случайная Legendary-карта"),
+    31: ("snowflakes", 100, "lucide:snowflake", "100 снежинок 🎉"),
+}
