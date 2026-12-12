@@ -95,7 +95,8 @@ class User(Base):
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
  
     last_plus_case_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    
+    snowflakes: Mapped[int] = mapped_column(Integer, default=0)
+    easter_egg_claimed: Mapped[bool] = mapped_column(Boolean, default=False)
 # ═════════════════════════════════════════════
 # КАРТЫ И КОЛЛЕКЦИИ
 # ═════════════════════════════════════════════
@@ -863,3 +864,22 @@ class AltAccount(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     __table_args__ = (UniqueConstraint("main_user_id", "alt_user_id", name="uq_alt_pair"),)
+
+class AdventOpen(Base):
+    __tablename__ = "advent_opens"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_advent_user_day"),)
+
+
+class WinterShopItem(Base):
+    __tablename__ = "winter_shop_items"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    price: Mapped[int] = mapped_column(Integer, nullable=False)
+    icon: Mapped[str] = mapped_column(String(32), nullable=False)
+    card_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("cards.id", ondelete="SET NULL"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True) 
