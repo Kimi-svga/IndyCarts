@@ -137,7 +137,21 @@ export class SettingsModal {
       </div>
 
       <div class="setting-group">
-        <div class="setting-label">🎃 Хэллоуин</div>
+        <div class="setting-label">
+          <iconify-icon icon="lucide:snowflake" width="14" height="14" style="vertical-align: -2px; margin-right: 4px;"></iconify-icon>
+          Зима
+        </div>
+        <div class="setting-options">
+          ${this.option('winter', 'off', 'Выкл')}
+          ${this.option('winter', 'on', 'Вкл')}
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <iconify-icon icon="lucide:ghost" width="14" height="14" style="vertical-align: -2px; margin-right: 4px;"></iconify-icon>
+          Хэллоуин
+        </div>
         <div class="setting-options">
           ${this.option('halloween', 'off', 'Выкл')}
           ${this.option('halloween', 'on', 'Вкл')}
@@ -191,4 +205,4 @@ export class SettingsModal {
       </button>
     `;
   }
-  } 
+  }
