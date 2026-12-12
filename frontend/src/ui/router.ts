@@ -3,6 +3,7 @@
  */
 
 export type ScreenName =
+  // Основные
   | 'menu'
   | 'profile'
   | 'collection'
@@ -11,13 +12,18 @@ export type ScreenName =
   | 'pvp'
   | 'bank'
   | 'shop'
-  | 'auction'
-  | 'clan'
   | 'rating'
+  | 'clan'
+  | 'auction'
+  // Админка
+  | 'terminal'
+  | 'player'
+  // Заглушки
   | 'ref'
   | 'plus'
-  | 'terminal'
-  | 'player';   // ← ДОБАВИТЬ ЭТО
+  // Зимний ивент
+  | 'advent'
+  | 'winter-shop';
 
 type ScreenHandler = (container: HTMLElement) => void | Promise<void>;
 
