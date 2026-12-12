@@ -195,7 +195,9 @@ async def get_me(user: User = Depends(get_current_user)):
         "created_at": user.created_at.isoformat(),
         "badges": badges,
         "custom_title": user.custom_title,
-    }   "snowflakes": user.snowflakes,
+        "snowflakes": user.snowflakes,
+    
+    } 
 
 # ═════════════════════════════════════════════
 # CONFIG
