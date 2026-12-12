@@ -1,6 +1,5 @@
 /**
  * Visual Merge — точка входа.
- * Design by Expo
  */
 
 import './styles/global.css';
@@ -15,6 +14,7 @@ import { createApiRepo } from '@/api/repo';
 import { apiFetch } from '@/api/client';
 import { applySettings, loadSettings } from '@/settings/store';
 import { startNotificationPolling } from '@/ui/components/notifications';
+import { initSnow } from '@/ui/components/snow';
 
 import { Router } from '@/ui/router';
 import { createHeader } from '@/ui/components/header';
@@ -32,6 +32,8 @@ import { renderClan } from '@/ui/screens/clan';
 import { renderAuction } from '@/ui/screens/auction';
 import { renderTerminal } from '@/ui/screens/terminal';
 import { renderPlayer } from '@/ui/screens/player';
+import { renderAdvent } from '@/ui/screens/advent';
+import { renderWinterShop } from '@/ui/screens/winter-shop';
 
 interface MeData {
   telegram_id: number;
@@ -48,6 +50,7 @@ interface MeData {
   plus_tier: string;
   plus_expires_at: string | null;
   ban_level: string;
+  snowflakes: number;
   badges?: string[];
   custom_title?: string | null;
 }
@@ -57,10 +60,8 @@ if (!app) {
   throw new Error('#app not found');
 }
 
-// ─── Применяем настройки СРАЗУ ───
 applySettings(loadSettings());
 
-// Системная тема — следим
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   const s = loadSettings();
   if (s.theme === 'system') applySettings(s);
@@ -71,7 +72,8 @@ if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.expand();
 }
 
-// ─── Состояние ───
+initSnow();
+
 let meData: MeData | null = null;
 let currentPlayerUsername: string | null = null;
 let pendingPlayerUsername: string | null = null;
@@ -168,6 +170,16 @@ router.register('terminal', (el) => {
   updateBottomNav(null);
 });
 
+router.register('advent', async (el) => {
+  await renderAdvent(el);
+  updateBottomNav(null);
+});
+
+router.register('winter-shop', async (el) => {
+  await renderWinterShop(el);
+  updateBottomNav(null);
+});
+
 // ─── Экран чужого профиля ───
 
 router.register('player', async (el) => {
@@ -248,10 +260,8 @@ export function openPlayerProfile(username: string): void {
 
     (window as unknown as { __vm_terminal?: Terminal }).__vm_terminal = globalTerminal;
 
-    // ─── Запуск polling уведомлений ───
     startNotificationPolling(30000);
 
-    // ─── Если есть сохранённый выбор игрока — открыть его ───
     if (pendingPlayerUsername) {
       currentPlayerUsername = pendingPlayerUsername;
       pendingPlayerUsername = null;
