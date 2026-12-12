@@ -1,36 +1,19 @@
 /**
  * Visual Merge — глобальные стили.
- * IndyCar Paddock · Design by Expo
- *
- * Всё через CSS-переменные.
- * app.css, terminal.css, settings.css — используют var().
  */
 
-/* ═══════════════════════════════════════════
-   ПЕРЕМЕННЫЕ — ТЁМНАЯ ТЕМА (по умолчанию)
-   ═══════════════════════════════════════════ */
-
 :root {
-  /* ─── Акцент — управляется настройками ─── */
   --accent: #e10600;
   --accent-hover: #ff1801;
   --accent-soft: rgba(225, 6, 0, 0.15);
-
-  /* ─── Фон — управляется настройками ─── */
   --bg: #0a0a0a;
   --bg-2: #141416;
   --bg-3: #1a1a1c;
-
-  /* ─── Текст ─── */
   --text: #fafafa;
   --text-dim: #a0a0a0;
   --text-mute: #666;
-
-  /* ─── Границы ─── */
   --line: #262626;
   --line-2: #333;
-
-  /* ─── Редкости (не зависят от accent) ─── */
   --gold: #d4a017;
   --green: #28c840;
   --blue: #3b82f6;
@@ -38,55 +21,34 @@
   --orange: #f97316;
   --yellow: #fbbf24;
   --red: #ef4444;
-
-  /* ─── Отступы — управляются настройками ─── */
   --space: 16px;
   --space-sm: 8px;
   --space-lg: 24px;
-
-  /* ─── Радиусы — управляются настройками ─── */
   --radius: 10px;
   --radius-sm: 6px;
   --radius-lg: 16px;
-
-  /* ─── Шрифты ─── */
   --font-head: 'Unbounded', sans-serif;
   --font-body: 'Onest', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, monospace;
   --font-size-base: 15px;
-
-  /* ─── Анимации ─── */
   --transition: 0.15s ease;
-
-  /* ─── Терминал (всегда тёмный) ─── */
   --term-bg: #1c1c1e;
   --term-prompt: #28c840;
   --term-text: #e4e4e7;
   --term-dim: rgba(255, 255, 255, 0.35);
 }
 
-/* ═══════════════════════════════════════════
-   СВЕТЛАЯ ТЕМА
-   ═══════════════════════════════════════════ */
-
 [data-theme="light"] {
   color-scheme: light;
-
   --bg: #fafafa;
   --bg-2: #ffffff;
   --bg-3: #f0f0f0;
-
   --text: #0a0a0a;
   --text-dim: #555;
   --text-mute: #999;
-
   --line: #e5e5e5;
   --line-2: #d0d0d0;
 }
-
-/* ═══════════════════════════════════════════
-   БАЗА
-   ═══════════════════════════════════════════ */
 
 * {
   margin: 0;
@@ -122,6 +84,7 @@ body {
 body {
   display: flex;
   flex-direction: column;
+  isolation: isolate;
 }
 
 #app {
@@ -138,53 +101,23 @@ iconify-icon {
   vertical-align: middle;
 }
 
-/* ═══════════════════════════════════════════
-   СКРОЛЛБАР
-   ═══════════════════════════════════════════ */
-
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text) 15%, transparent);
   border-radius: 2px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--text) 25%, transparent);
 }
 
-/* ═══════════════════════════════════════════
-   ССЫЛКИ
-   ═══════════════════════════════════════════ */
-
-a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-a:active {
-  color: var(--accent-hover);
-}
-
-/* ═══════════════════════════════════════════
-   ВЫДЕЛЕНИЕ
-   ═══════════════════════════════════════════ */
+a { color: var(--accent); text-decoration: none; }
+a:active { color: var(--accent-hover); }
 
 ::selection {
   background: var(--accent-soft);
   color: var(--text);
 }
-
-/* ═══════════════════════════════════════════
-   DESIGN CREDIT
-   ═══════════════════════════════════════════ */
 
 .design-credit {
   text-align: center;
@@ -199,10 +132,6 @@ a:active {
   opacity: 0.6;
 }
 
-/* ═══════════════════════════════════════════
-   ОТКЛЮЧЕНИЕ АНИМАЦИЙ
-   ═══════════════════════════════════════════ */
-
 html[data-animations="off"] *,
 html[data-animations="off"] *::before,
 html[data-animations="off"] *::after {
@@ -211,17 +140,8 @@ html[data-animations="off"] *::after {
   transition-duration: 0.001ms !important;
 }
 
-/* ═══════════════════════════════════════════
-   UTILITY
-   ═══════════════════════════════════════════ */
-
-.hidden {
-  display: none !important;
-}
-
-.no-scroll {
-  overflow: hidden !important;
-}
+.hidden { display: none !important; }
+.no-scroll { overflow: hidden !important; }
 
 /* ═══════════════════════════════════════════
    ХЭЛЛОУИН 2026
@@ -242,15 +162,9 @@ body.halloween {
 body.halloween::before {
   content: '';
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 0; left: 0; right: 0;
   height: 50vh;
-  background: radial-gradient(
-    ellipse at top,
-    rgba(139, 92, 246, 0.15) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(ellipse at top, rgba(139, 92, 246, 0.15) 0%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -265,19 +179,13 @@ body.halloween .info-card-title iconify-icon {
   filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.6));
 }
 
-body.halloween .menu-item {
-  border-color: rgba(139, 92, 246, 0.2);
-}
-
+body.halloween .menu-item { border-color: rgba(139, 92, 246, 0.2); }
 body.halloween .menu-item:active {
   background: rgba(139, 92, 246, 0.15);
   border-color: var(--purple);
 }
 
-body.halloween .app-bottom-nav {
-  border-top: 1px solid rgba(139, 92, 246, 0.2);
-}
-
+body.halloween .app-bottom-nav { border-top: 1px solid rgba(139, 92, 246, 0.2); }
 body.halloween .app-nav-item.active {
   color: var(--purple);
   filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5));
@@ -287,12 +195,10 @@ body.halloween .drop-btn:not(:disabled) {
   background: linear-gradient(135deg, #8b5cf6, #6d28d9);
   box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
 }
-
 body.halloween .drop-btn:not(:disabled):active {
   background: linear-gradient(135deg, #a78bfa, #8b5cf6);
 }
 
-/* Проклятая карта (в коллекции / дропе / PvP) */
 .card-item.cursed,
 .drop-card.cursed {
   border-color: var(--purple);
@@ -307,8 +213,7 @@ body.halloween .drop-btn:not(:disabled):active {
 
 .cursed-tag {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 8px; right: 8px;
   background: var(--purple);
   color: #fff;
   font-family: var(--font-mono);
@@ -322,7 +227,6 @@ body.halloween .drop-btn:not(:disabled):active {
   box-shadow: 0 2px 8px rgba(139, 92, 246, 0.6);
 }
 
-/* Кольцо призыва */
 .drop-placeholder {
   position: relative;
   display: flex;
@@ -332,8 +236,7 @@ body.halloween .drop-btn:not(:disabled):active {
 
 .summoning-ring {
   position: absolute;
-  width: 120px;
-  height: 120px;
+  width: 120px; height: 120px;
   border: 2px dashed var(--purple);
   border-radius: 50%;
   opacity: 0;
@@ -366,8 +269,102 @@ body.halloween .drop-btn:not(:disabled):active {
   100% { transform: translate(1px, -2px) rotate(-1deg); }
 }
 
-/* Toast проклятия */
 .toast.toast-cursed {
   border-color: var(--purple);
   color: var(--purple);
-     } 
+}
+
+/* ═══════════════════════════════════════════
+   ЗИМА 2026
+   ═══════════════════════════════════════════ */
+
+body.winter {
+  --accent: #4aa8e0;
+  --accent-hover: #7fc8f0;
+  --accent-soft: rgba(74, 168, 224, 0.15);
+  --bg: #080b10;
+  --bg-2: #0f1319;
+  --bg-3: #161b23;
+  --line: #1f2733;
+  --line-2: #2a3543;
+}
+
+[data-theme="light"] body.winter {
+  --accent: #2c7fb8;
+  --accent-hover: #4aa8e0;
+  --accent-soft: rgba(44, 127, 184, 0.12);
+  --bg: #f0f6fc;
+  --bg-2: #ffffff;
+  --bg-3: #e6f0f8;
+  --text: #0a1628;
+  --text-dim: #4a5a6a;
+  --text-mute: #8a9aaa;
+  --line: #d6e4f0;
+  --line-2: #b8cfe0;
+}
+
+body.winter::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at top, rgba(74, 168, 224, 0.10) 0%, transparent 60%),
+    radial-gradient(ellipse at bottom, rgba(127, 200, 240, 0.06) 0%, transparent 60%);
+}
+
+[data-theme="light"] body.winter::before {
+  background:
+    radial-gradient(ellipse at top, rgba(44, 127, 184, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse at bottom, rgba(74, 168, 224, 0.05) 0%, transparent 60%);
+}
+
+.snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  display: none;
+}
+
+body.winter .snow-layer { display: block; }
+
+.flake {
+  position: absolute;
+  top: -10px;
+  color: #fff;
+  animation: snow-fall linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+[data-theme="light"] .flake {
+  color: rgba(44, 127, 184, 0.45);
+}
+
+.flake span {
+  display: block;
+  animation: snow-sway ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes snow-fall {
+  to { transform: translateY(105vh); }
+}
+
+@keyframes snow-sway {
+  from { transform: translateX(-8px); }
+  to   { transform: translateX(8px); }
+}
+
+@keyframes pulse-flake {
+  0%, 100% { opacity: 0.7; transform: scale(1) rotate(0deg); }
+  50%      { opacity: 1; transform: scale(1.1) rotate(15deg); }
+}
+
+html[data-animations="off"] .flake,
+html[data-animations="off"] .flake span {
+  animation: none !important;
+}
