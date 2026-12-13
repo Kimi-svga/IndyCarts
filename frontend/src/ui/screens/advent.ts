@@ -6,10 +6,11 @@
 import { apiFetch } from '@/api/client';
 import { showToast } from '@/ui/components/toast';
 
+// ⚠️ ВАЖНО: Обновили интерфейс под новые поля из API
 interface AdventDay {
   day: number;
-  opened: boolean;
-  available: boolean;
+  is_opened: boolean;
+  is_available: boolean;
   icon: string;
   label: string;
 }
@@ -54,13 +55,20 @@ export async function renderAdvent(container: HTMLElement): Promise<void> {
       return;
     }
 
+    // Обновляем баланс снежинок
     const snowEl = header.querySelector('#advent-snow span');
     if (snowEl) snowEl.textContent = String(data.snowflakes);
 
+    if (!data.days || data.days.length === 0) {
+       grid.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Нет дней</div>';
+       return;
+    }
+
+    // Отрисовка: теперь используем is_opened и is_available
     grid.innerHTML = data.days.map((d) => `
-      <button class="advent-day ${d.opened ? 'opened' : ''}"
+      <button class="advent-day ${d.is_opened ? 'opened' : ''}"
               data-day="${d.day}"
-              ${d.opened || !d.available ? 'disabled' : ''}>
+              ${d.is_opened || !d.is_available ? 'disabled' : ''}>
         <div class="advent-day-num">${d.day}</div>
         <div class="advent-day-label">
           <iconify-icon icon="${escapeAttr(d.icon)}" width="12" height="12"></iconify-icon>
@@ -82,11 +90,12 @@ export async function renderAdvent(container: HTMLElement): Promise<void> {
 
 async function openDay(day: number, onDone: () => Promise<void>): Promise<void> {
   try {
-    const res = await apiFetch<{ ok: boolean; reward: string; type: string }>(
+    // В ответе API теперь приходит поле label, а не reward
+    const res = await apiFetch<{ ok: boolean; label: string; type: string }>(
       '/api/advent/open',
       { method: 'POST', body: JSON.stringify({ day }) },
     );
-    showToast(`Приз: ${res.reward}`, 'success');
+    showToast(`Приз: ${res.label}`, 'success');
     await onDone();
   } catch (e) {
     const err = e as { message?: string };
@@ -100,4 +109,4 @@ function escapeHtml(text: string): string {
 
 function escapeAttr(text: string): string {
   return text.replace(/[^a-z0-9:-]/gi, '');
-} 
+}
