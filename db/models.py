@@ -96,6 +96,7 @@ class User(Base):
  
     last_plus_case_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     snowflakes: Mapped[int] = mapped_column(Integer, default=0)
+    indy_gems: Mapped[int] = mapped_column(Integer, default=0)
     easter_egg_claimed: Mapped[bool] = mapped_column(Boolean, default=False)
 # ═════════════════════════════════════════════
 # КАРТЫ И КОЛЛЕКЦИИ
@@ -883,3 +884,14 @@ class WinterShopItem(Base):
     icon: Mapped[str] = mapped_column(String(32), nullable=False)
     card_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("cards.id", ondelete="SET NULL"), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True) 
+
+class PremiumShopItem(Base):
+    __tablename__ = "premium_shop_items"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    price: Mapped[int] = mapped_column(Integer, nullable=False)
+    icon: Mapped[str] = mapped_column(String(32), nullable=False)
+    item_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
