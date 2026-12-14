@@ -18,7 +18,7 @@ from bot.handlers import (
     admin, admin_badges, admin_bans, admin_broadcast, admin_cards, admin_titles, admin_tools,
     alt, auction, bank, cards, clan, craft, daily, dice, friends, group, help, market, menu, plus,
     profile, promo, pvp, rating, ref, roles, shop, start, stats,
-    support, support_panel, trade, admin_winter
+    support, support_panel, trade, admin_winter, premium, 
 )
 from bot.middlewares.ban import BanMiddleware
 from bot.middlewares.last_seen import LastSeenMiddleware
@@ -71,7 +71,7 @@ for r in (
     admin_badges,
     alt,
     admin_winter, 
-
+    premium, 
 ):
     dp.include_router(r.router)
 
