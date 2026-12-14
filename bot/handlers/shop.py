@@ -3,12 +3,15 @@
 from datetime import date
 
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, LabeledPrice
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
 from bot.keyboards.main import MainMenu
 from bot.keyboards.shop import ShopMenu, get_shop_menu, get_attempts_menu, get_gems_menu
 from bot.keyboards.premium import PremiumMenu, get_premium_menu
+from bot.handlers.premium import PremiumState
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
 from core.logger import setup_logger
@@ -18,6 +21,10 @@ from db.session import AsyncSessionLocal
 router = Router()
 logger = setup_logger()
 
+
+# ═════════════════════════════════════════════
+# ГЛАВНОЕ МЕНЮ МАГАЗИНА
+# ═════════════════════════════════════════════
 
 @router.callback_query(MainMenu.filter(F.action == "shop"))
 async def cb_shop(query: CallbackQuery) -> None:
@@ -39,13 +46,22 @@ async def cb_back_to_shop(query: CallbackQuery) -> None:
 async def cb_shop_attempts(query: CallbackQuery) -> None:
     await safe_answer(query)
     rate = settings.SHOP_COIN_PER_ATTEMPT * 2
+
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+
+    bought = user.shop_attempts_today if user else 0
+    left = max(0, settings.MAX_ATTEMPTS_PER_DAY - bought)
+
     await safe_render(
         query,
         f"🎴 <b>Попытки за монеты</b>\n\n"
         f"Курс: <b>{rate} монет = 2 попытки</b>\n"
         f"({settings.SHOP_COIN_PER_ATTEMPT} монет за 1 попытку)\n\n"
         f"⚠️ <b>Лимит: {settings.MAX_ATTEMPTS_PER_DAY} попыток в день</b>\n"
-        f"Осталось сегодня: <b>{max(0, settings.MAX_ATTEMPTS_PER_DAY - (query.from_user.id % 10))}</b>\n\n"
+        f"Куплено сегодня: <b>{bought}</b> · Осталось: <b>{left}</b>\n\n"
         f"Выбери пакет:",
         get_attempts_menu(),
     )
@@ -187,10 +203,7 @@ async def on_gems_payment(message: Message) -> None:
 # ═════════════════════════════════════════════
 
 @router.callback_query(PremiumMenu.filter(F.action == "buy"))
-async def cb_premium_buy(query: CallbackQuery, callback_data: PremiumMenu, state: "FSMContext") -> None:
-    from aiogram.fsm.context import FSMContext
-    from bot.handlers.premium import PremiumState
-
+async def cb_premium_buy(query: CallbackQuery, callback_data: PremiumMenu, state: FSMContext) -> None:
     await safe_answer(query)
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
@@ -212,10 +225,22 @@ async def cb_premium_buy(query: CallbackQuery, callback_data: PremiumMenu, state
         if item.item_type == "nickname":
             await session.commit()
             await state.set_state(PremiumState.waiting_nickname)
-            return await safe_render(query, "✏️ <b>Смена никнейма</b>\n\nВведи новый игровой ник (3–20 символов, латиница):", MainMenu(action="back").pack())
+            
+            # Кнопка "Отмена"
+            b = InlineKeyboardBuilder()
+            b.button(text="🔙 Отмена", callback_data=MainMenu(action="back"))
+            b.adjust(1)
+            
+            return await safe_render(
+                query,
+                f"✏️ <b>Смена никнейма</b>\n\n"
+                f"💎 Списано: <b>{item.price} гемов</b>\n"
+                f"📜 Твой текущий ник: <code>@{user.username}</code>\n\n"
+                f"Введи свой новый игровой ник (3–20 символов, латиница):",
+                b.as_markup(),
+            )
 
         elif item.item_type == "attempts":
-            # В премиум-магазине НЕТ лимита
             user.daily_attempts += item.amount
             await session.commit()
             return await safe_answer(query, f"✅ +{item.amount} попыток! (без лимита)", show_alert=True)
