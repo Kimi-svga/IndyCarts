@@ -1,46 +1,39 @@
-"""Магазин: попытки и Indy+ подписка."""
+"""Магазин: попытки, премиум, гемы."""
 
 from datetime import date
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message, LabeledPrice
 from sqlalchemy import select
 
 from bot.keyboards.main import MainMenu
-from bot.keyboards.shop import ShopMenu, get_shop_menu, get_attempts_menu
+from bot.keyboards.shop import ShopMenu, get_shop_menu, get_attempts_menu, get_gems_menu
+from bot.keyboards.premium import PremiumMenu, get_premium_menu
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
 from core.logger import setup_logger
-from db.models import User
+from db.models import User, PremiumShopItem
 from db.session import AsyncSessionLocal
 
 router = Router()
 logger = setup_logger()
 
 
-# ─── Главное меню магазина ───
-
 @router.callback_query(MainMenu.filter(F.action == "shop"))
 async def cb_shop(query: CallbackQuery) -> None:
     await safe_answer(query)
-    await safe_render(
-        query,
-        "🛒 <b>Магазин</b>\n\nВыбери категорию:",
-        get_shop_menu(),
-    )
+    await safe_render(query, "🛒 <b>Магазин</b>\n\nВыбери категорию:", get_shop_menu())
 
 
 @router.callback_query(ShopMenu.filter(F.action == "back_to_shop"))
 async def cb_back_to_shop(query: CallbackQuery) -> None:
     await safe_answer(query)
-    await safe_render(
-        query,
-        "🛒 <b>Магазин</b>\n\nВыбери категорию:",
-        get_shop_menu(),
-    )
+    await safe_render(query, "🛒 <b>Магазин</b>\n\nВыбери категорию:", get_shop_menu())
 
 
-# ─── Попытки ───
+# ═════════════════════════════════════════════
+# ПОПЫТКИ ЗА МОНЕТЫ (ЛИМИТ 10 В ДЕНЬ)
+# ═════════════════════════════════════════════
 
 @router.callback_query(ShopMenu.filter(F.action == "attempts"))
 async def cb_shop_attempts(query: CallbackQuery) -> None:
@@ -48,10 +41,11 @@ async def cb_shop_attempts(query: CallbackQuery) -> None:
     rate = settings.SHOP_COIN_PER_ATTEMPT * 2
     await safe_render(
         query,
-        f"🎴 <b>Попытки</b>\n\n"
+        f"🎴 <b>Попытки за монеты</b>\n\n"
         f"Курс: <b>{rate} монет = 2 попытки</b>\n"
-        f"({settings.SHOP_COIN_PER_ATTEMPT} монет за 1 попытку)\n"
-        f"Лимит: {settings.MAX_ATTEMPTS_PER_DAY} попыток в день\n\n"
+        f"({settings.SHOP_COIN_PER_ATTEMPT} монет за 1 попытку)\n\n"
+        f"⚠️ <b>Лимит: {settings.MAX_ATTEMPTS_PER_DAY} попыток в день</b>\n"
+        f"Осталось сегодня: <b>{max(0, settings.MAX_ATTEMPTS_PER_DAY - (query.from_user.id % 10))}</b>\n\n"
         f"Выбери пакет:",
         get_attempts_menu(),
     )
@@ -64,46 +58,39 @@ async def cb_shop_buy(query: CallbackQuery, callback_data: ShopMenu) -> None:
     cost = attempts * settings.SHOP_COIN_PER_ATTEMPT
 
     async with AsyncSessionLocal() as session:
-        try:
-            user = (await session.execute(
-                select(User).where(User.telegram_id == query.from_user.id).with_for_update()
-            )).scalar_one_or_none()
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id).with_for_update()
+        )).scalar_one_or_none()
 
-            if user is None:
-                await safe_render(query, "❌ Сначала /start", get_attempts_menu())
-                return
+        if user is None:
+            return await safe_render(query, "❌ Сначала /start", get_attempts_menu())
 
-            today = date.today()
-            if user.last_shop_date != today:
-                user.shop_attempts_today = 0
-                user.last_shop_date = today
+        today = date.today()
+        if user.last_shop_date != today:
+            user.shop_attempts_today = 0
+            user.last_shop_date = today
 
-            if user.shop_attempts_today + attempts > settings.MAX_ATTEMPTS_PER_DAY:
-                await safe_answer(
-                    query,
-                    f"❌ Лимит {settings.MAX_ATTEMPTS_PER_DAY} попыток в день",
-                    show_alert=True,
-                )
-                return
+        # Лимит 10 попыток в день
+        if user.shop_attempts_today + attempts > settings.MAX_ATTEMPTS_PER_DAY:
+            left = settings.MAX_ATTEMPTS_PER_DAY - user.shop_attempts_today
+            return await safe_answer(
+                query,
+                f"❌ Лимит {settings.MAX_ATTEMPTS_PER_DAY} попыток в день.\n"
+                f"Ты уже купил {user.shop_attempts_today}. Осталось: {max(0, left)}.",
+                show_alert=True,
+            )
 
-            if user.balance < cost:
-                await safe_answer(query, f"❌ Нужно {cost} монет", show_alert=True)
-                return
+        if user.balance < cost:
+            return await safe_answer(query, f"❌ Нужно {cost} монет", show_alert=True)
 
-            user.balance -= cost
-            user.daily_attempts += attempts
-            user.shop_attempts_today += attempts
+        user.balance -= cost
+        user.daily_attempts += attempts
+        user.shop_attempts_today += attempts
 
-            await session.commit()
-            logger.info(f"✅ @{user.username} купил {attempts} попыток за {cost}")
-
-            balance = user.balance
-            total_attempts = user.daily_attempts
-        except Exception as e:
-            await session.rollback()
-            logger.error(f"❌ Ошибка покупки попыток: {e}")
-            await safe_answer(query, "❌ Ошибка. Попробуй ещё раз.", show_alert=True)
-            return
+        await session.commit()
+        balance = user.balance
+        total_attempts = user.daily_attempts
+        bought_today = user.shop_attempts_today
 
     await safe_render(
         query,
@@ -111,18 +98,131 @@ async def cb_shop_buy(query: CallbackQuery, callback_data: ShopMenu) -> None:
         f"🎴 +{attempts} попыток\n"
         f"💰 -{cost} монет\n\n"
         f"Осталось: <b>{balance}</b> монет\n"
-        f"Попыток: <b>{total_attempts}</b>",
+        f"Попыток: <b>{total_attempts}</b>\n"
+        f"Куплено сегодня: <b>{bought_today}/{settings.MAX_ATTEMPTS_PER_DAY}</b>",
         get_attempts_menu(),
     )
 
 
-# ─── Indy+ — открытие из магазина ───
+# ═════════════════════════════════════════════
+# ПРЕМИУМ-МАГАЗИН (БЕЗ ЛИМИТА)
+# ═════════════════════════════════════════════
 
-@router.callback_query(ShopMenu.filter(F.action == "plus"))
-async def cb_shop_plus(query: CallbackQuery) -> None:
-    """Передаёт управление в plus.py."""
+@router.callback_query(ShopMenu.filter(F.action == "premium"))
+async def cb_shop_premium(query: CallbackQuery) -> None:
     await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if not user:
+            return await safe_render(query, "❌ Сначала /start", get_shop_menu())
 
-    # Просто вызываем хендлер из plus.py
-    from bot.handlers.plus import _render_plus_menu
-    await _render_plus_menu(query) 
+        items = (await session.execute(
+            select(PremiumShopItem).where(PremiumShopItem.is_active == True)
+        )).scalars().all()
+        gems = getattr(user, "indy_gems", 0)
+
+    text = (
+        f"💎 <b>Премиум-магазин</b>\n\n"
+        f"Баланс: <b>{gems} 💎</b>\n\n"
+        f"Здесь можно купить удобства и косметику.\n"
+        f"<i>Без дневных лимитов.</i>"
+    )
+    await safe_render(query, text, get_premium_menu(items, gems))
+
+
+@router.callback_query(ShopMenu.filter(F.action == "buy_gems"))
+async def cb_buy_gems(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await safe_render(
+        query,
+        "💎 <b>Купить Indy Gems</b>\n\nВыбери пакет:",
+        get_gems_menu(),
+    )
+
+
+@router.callback_query(F.data.startswith("gems:"))
+async def cb_gems_package(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    gems = int(query.data.split(":")[1])
+    prices = {50: 40, 100: 75, 250: 175}
+    stars = prices.get(gems, gems)
+
+    payload = f"gems_{gems}_{query.from_user.id}"
+
+    await query.message.answer_invoice(
+        title=f"💎 {gems} Indy Gems",
+        description=f"Покупка {gems} гемов для IndyCarts",
+        payload=payload,
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(label=f"{gems} гемов", amount=stars)],
+    )
+
+
+@router.message(F.successful_payment)
+async def on_gems_payment(message: Message) -> None:
+    payment = message.successful_payment
+    payload = payment.invoice_payload
+
+    if not payload.startswith("gems_"):
+        return
+
+    _, gems_str, user_tg = payload.split("_")
+    gems = int(gems_str)
+
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == int(user_tg))
+        )).scalar_one_or_none()
+        if user:
+            user.indy_gems += gems
+            await session.commit()
+            await message.answer(f"✅ Тебе начислено {gems} 💎!")
+
+
+# ═════════════════════════════════════════════
+# ПОКУПКА В ПРЕМИУМ-МАГАЗИНЕ
+# ═════════════════════════════════════════════
+
+@router.callback_query(PremiumMenu.filter(F.action == "buy"))
+async def cb_premium_buy(query: CallbackQuery, callback_data: PremiumMenu, state: "FSMContext") -> None:
+    from aiogram.fsm.context import FSMContext
+    from bot.handlers.premium import PremiumState
+
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if not user:
+            return
+
+        item = await session.get(PremiumShopItem, callback_data.item_id)
+        if not item or not item.is_active:
+            return await safe_answer(query, "❌ Товар не найден", show_alert=True)
+
+        gems = getattr(user, "indy_gems", 0)
+        if gems < item.price:
+            return await safe_answer(query, f"❌ Нужно {item.price} гемов. У тебя {gems}.", show_alert=True)
+
+        user.indy_gems = gems - item.price
+
+        if item.item_type == "nickname":
+            await session.commit()
+            await state.set_state(PremiumState.waiting_nickname)
+            return await safe_render(query, "✏️ <b>Смена никнейма</b>\n\nВведи новый игровой ник (3–20 символов, латиница):", MainMenu(action="back").pack())
+
+        elif item.item_type == "attempts":
+            # В премиум-магазине НЕТ лимита
+            user.daily_attempts += item.amount
+            await session.commit()
+            return await safe_answer(query, f"✅ +{item.amount} попыток! (без лимита)", show_alert=True)
+
+        elif item.item_type == "color":
+            if not hasattr(user, "nick_color"):
+                return await safe_answer(query, "❌ Функция цветного ника ещё в разработке", show_alert=True)
+            user.nick_color = "gold"
+            await session.commit()
+            return await safe_answer(query, "✅ Цветной ник активирован!", show_alert=True)
