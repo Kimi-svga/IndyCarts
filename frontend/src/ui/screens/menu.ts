@@ -1,7 +1,3 @@
-/**
- * Главное меню — hero + 12 кнопок + Indy+ баннер + промо зимнего ивента.
- */
-
 import type { Router, ScreenName } from '../router';
 import { renderBadgeIcon, type BadgeType } from '../components/badges';
 
@@ -21,18 +17,15 @@ interface MenuItem {
 }
 
 const ITEMS: MenuItem[] = [
-  { screen: 'profile', icon: 'lucide:user', label: 'Профиль' },
   { screen: 'collection', icon: 'lucide:layers', label: 'Карты' },
   { screen: 'drop', icon: 'lucide:gift', label: 'Дроп' },
+  { screen: 'pvp', icon: 'lucide:swords', label: 'PvP' },
   { screen: 'market', icon: 'lucide:trending-up', label: 'Биржа' },
   { screen: 'auction', icon: 'lucide:target', label: 'Аукцион' },
   { screen: 'shop', icon: 'lucide:shopping-cart', label: 'Магазин' },
-  { screen: 'pvp', icon: 'lucide:swords', label: 'PvP' },
   { screen: 'bank', icon: 'lucide:landmark', label: 'Банк' },
   { screen: 'clan', icon: 'lucide:shield', label: 'Кланы' },
-  { screen: 'rating', icon: 'lucide:trophy', label: 'Рейтинг' },
-  { screen: 'ref', icon: 'lucide:users', label: 'Рефералка' },
-  { screen: 'plus', icon: 'lucide:gem', label: 'Indy+' },
+  { screen: 'more', icon: 'lucide:layout-grid', label: 'Ещё' },
 ];
 
 export function renderMenu(
@@ -40,7 +33,6 @@ export function renderMenu(
   router: Router,
   user: MenuUser | null,
 ): void {
-  // ─── HERO ───
   const hero = document.createElement('div');
   hero.className = 'menu-hero';
 
@@ -67,86 +59,28 @@ export function renderMenu(
   if (usernameRow && badges.length > 0) {
     const badgesWrap = document.createElement('div');
     badgesWrap.className = 'menu-hero-badges';
-    for (const b of badges) {
-      badgesWrap.appendChild(renderBadgeIcon(b, 16));
+    for (const badge of badges) {
+      badgesWrap.appendChild(renderBadgeIcon(badge, 16));
     }
     usernameRow.appendChild(badgesWrap);
   }
 
   container.appendChild(hero);
 
-  // ─── СЕТКА 3×4 ───
   const grid = document.createElement('div');
   grid.className = 'menu-grid';
-
   for (const item of ITEMS) {
-    const btn = document.createElement('button');
-    btn.className = 'menu-item';
-    btn.type = 'button';
-    btn.innerHTML = `
+    const button = document.createElement('button');
+    button.className = 'menu-item';
+    button.type = 'button';
+    button.innerHTML = `
       <iconify-icon icon="${item.icon}" width="24" height="24"></iconify-icon>
       <div class="menu-label">${item.label}</div>
     `;
-    btn.addEventListener('click', () => {
-      void router.navigate(item.screen);
-    });
-    grid.appendChild(btn);
+    button.addEventListener('click', () => void router.navigate(item.screen));
+    grid.appendChild(button);
   }
-
   container.appendChild(grid);
-
-  // ─── INDY+ БАННЕР ───
-  const plusBanner = document.createElement('div');
-  plusBanner.className = 'menu-plus-banner';
-  plusBanner.innerHTML = `
-    <div class="menu-plus-icon">
-      <iconify-icon icon="lucide:gem" width="24" height="24"></iconify-icon>
-    </div>
-    <div class="menu-plus-body">
-      <div class="menu-plus-title">Indy+</div>
-      <div class="menu-plus-sub">+5 попыток в день и бонусы</div>
-    </div>
-    <iconify-icon icon="lucide:chevron-right" width="18" height="18" style="color: var(--text-mute);"></iconify-icon>
-  `;
-  plusBanner.addEventListener('click', () => {
-    void router.navigate('plus');
-  });
-  container.appendChild(plusBanner);
-
-  // ─── ЗИМНИЙ ИВЕНТ (промо) ───
-  const adventPromo = document.createElement('div');
-  adventPromo.className = 'promo-block';
-  adventPromo.innerHTML = `
-    <div class="promo-icon">
-      <iconify-icon icon="lucide:calendar-heart" width="22" height="22"></iconify-icon>
-    </div>
-    <div class="promo-body">
-      <div class="promo-title">Адвент-календарь</div>
-      <div class="promo-sub">12–31 декабря · 20 призов</div>
-    </div>
-    <iconify-icon icon="lucide:chevron-right" width="20" height="20" style="color: var(--text-mute);"></iconify-icon>
-  `;
-  adventPromo.addEventListener('click', () => {
-    void router.navigate('advent');
-  });
-  container.appendChild(adventPromo);
-
-  const shopPromo = document.createElement('div');
-  shopPromo.className = 'promo-block';
-  shopPromo.innerHTML = `
-    <div class="promo-icon">
-      <iconify-icon icon="lucide:snowflake" width="22" height="22"></iconify-icon>
-    </div>
-    <div class="promo-body">
-      <div class="promo-title">Зимний магазин</div>
-      <div class="promo-sub">Карты за снежинки</div>
-    </div>
-    <iconify-icon icon="lucide:chevron-right" width="20" height="20" style="color: var(--text-mute);"></iconify-icon>
-  `;
-  shopPromo.addEventListener('click', () => {
-    void router.navigate('winter-shop');
-  });
-  container.appendChild(shopPromo);
 }
 
 function isBadgeType(value: string): value is BadgeType {

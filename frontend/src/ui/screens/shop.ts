@@ -3,6 +3,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import type { Router } from '../router';
 
 interface ShopInfo {
   coin_per_attempt: number;
@@ -14,7 +15,7 @@ interface ShopInfo {
   plus_duration_days: number;
 }
 
-export async function renderShop(container: HTMLElement): Promise<void> {
+export async function renderShop(container: HTMLElement, router: Router): Promise<void> {
   const title = document.createElement('div');
   title.className = 'info-card-title';
   title.style.padding = '0 4px';
@@ -70,7 +71,7 @@ export async function renderShop(container: HTMLElement): Promise<void> {
         </div>
         <div class="shop-actions">
           <button class="shop-btn primary" id="shop-plus">
-            ⭐ ОТКРЫТЬ В БОТЕ
+            ⭐ ОТКРЫТЬ INDY+
           </button>
         </div>
       </div>
@@ -100,7 +101,7 @@ export async function renderShop(container: HTMLElement): Promise<void> {
     });
 
     document.getElementById('shop-plus')?.addEventListener('click', () => {
-      showToast('Открой бота → /plus', 'info');
+      void router.navigate('plus');
     });
   };
 

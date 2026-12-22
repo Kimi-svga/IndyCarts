@@ -23,7 +23,10 @@ from core.constants import (
     ROLE_EMOJI, ROLE_LEVELS, ROLE_NAMES,
     TICKET_CATEGORIES, TRUST_DELTA, TRUST_RANKS,
 )
-from db.models import Card, User, UserCard, AdminRole, Clan, ClanMember, Friend
+from db.models import (
+    AdminRole, Card, Clan, ClanMember, Friend, Referral, Subscription,
+    SubscriptionPayment, User, UserCard,
+)
 from db.session import AsyncSessionLocal
 from services.notifications import (
     clear_user_notifications,
@@ -2034,6 +2037,202 @@ async def get_player_profile(username: str, user: User = Depends(get_current_use
                 {"id": c.id, "name": c.name, "rarity": c.rarity, "image_url": f"/api/cards/{c.id}/image" if c.image_file_id else None, "price": c.current_price}
                 for c in pinned
             ]
+        }
+
+
+@router.get("/ref")
+async def referral_info(user: User = Depends(get_current_user)):
+    from core.constants import REFERRAL_BONUS_MONEY, REFERRAL_BONUS_ATTEMPTS
+
+    async with AsyncSessionLocal() as session:
+        user_row = await session.get(User, user.id)
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        refs_count = (await session.execute(
+            select(func.count(Referral.id)).where(Referral.referrer_id == user_row.id)
+        )).scalar() or 0
+        top = (await session.execute(
+            select(User.username, User.referral_count)
+            .where(User.referral_count > 0)
+            .order_by(User.referral_count.desc())
+            .limit(10)
+        )).all()
+
+    try:
+        bot_info = await bot.get_me()
+        bot_username = bot_info.username or "IndyCarts_bot"
+    except Exception:
+        bot_username = "IndyCarts_bot"
+
+    link = f"https://t.me/{bot_username}?start=ref_{user_row.telegram_id}"
+    return {
+        "link": link,
+        "referrals_count": refs_count,
+        "bonus_money": REFERRAL_BONUS_MONEY,
+        "bonus_attempts": REFERRAL_BONUS_ATTEMPTS,
+        "top": [
+            {"username": username, "count": count}
+            for username, count in top
+        ],
+    }
+
+
+@router.get("/plus/info")
+async def plus_info(user: User = Depends(get_current_user)):
+    async with AsyncSessionLocal() as session:
+        user_row = await session.get(User, user.id)
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        now = datetime.utcnow()
+        is_active = bool(
+            user_row.plus_tier == "indy_plus"
+            and user_row.plus_expires_at
+            and user_row.plus_expires_at > now
+        )
+        days_left = (
+            max(0, (user_row.plus_expires_at - now).days)
+            if is_active and user_row.plus_expires_at
+            else 0
+        )
+        daily_case_claimed = bool(
+            user_row.last_plus_case_at
+            and user_row.last_plus_case_at.date() == now.date()
+        )
+
+        return {
+            "is_active": is_active,
+            "expires_at": (
+                user_row.plus_expires_at.isoformat()
+                if user_row.plus_expires_at else None
+            ),
+            "days_left": days_left,
+            "balance": user_row.balance,
+            "price_coins": settings.PLUS_PRICE_COINS,
+            "price_stars": settings.PLUS_PRICE_STARS,
+            "duration_days": settings.PLUS_DURATION_DAYS,
+            "daily_case_available": is_active and not daily_case_claimed,
+            "daily_case_claimed": daily_case_claimed,
+        }
+
+
+@router.post("/plus/buy-coins")
+async def plus_buy_coins(user: User = Depends(get_current_user)):
+    async with AsyncSessionLocal() as session:
+        user_row = (await session.execute(
+            select(User).where(User.id == user.id).with_for_update()
+        )).scalar_one_or_none()
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        price = settings.PLUS_PRICE_COINS
+        if user_row.balance < price:
+            raise HTTPException(400, f"Нужно {price:,} монет")
+
+        now = datetime.utcnow()
+        starts_from = (
+            user_row.plus_expires_at
+            if user_row.plus_expires_at and user_row.plus_expires_at > now
+            else now
+        )
+        new_expires = starts_from + timedelta(days=settings.PLUS_DURATION_DAYS)
+
+        user_row.balance -= price
+        user_row.plus_tier = "indy_plus"
+        user_row.plus_expires_at = new_expires
+        user_row.priority_support = True
+
+        subscription = (await session.execute(
+            select(Subscription).where(Subscription.user_id == user_row.id)
+        )).scalar_one_or_none()
+        if subscription is None:
+            session.add(Subscription(
+                user_id=user_row.id,
+                tier="indy_plus",
+                started_at=now,
+                expires_at=new_expires,
+                payment_method="coins",
+                total_paid_coins=price,
+            ))
+        else:
+            subscription.tier = "indy_plus"
+            subscription.expires_at = new_expires
+            subscription.payment_method = "coins"
+            subscription.renewals_count += 1
+            subscription.total_paid_coins += price
+
+        session.add(SubscriptionPayment(
+            user_id=user_row.id,
+            method="coins",
+            amount=price,
+            period_start=now,
+            period_end=new_expires,
+        ))
+        await session.commit()
+
+        return {
+            "ok": True,
+            "expires_at": new_expires.isoformat(),
+            "balance": user_row.balance,
+        }
+
+
+@router.post("/plus/daily-case")
+async def plus_daily_case(user: User = Depends(get_current_user)):
+    async with AsyncSessionLocal() as session:
+        user_row = (await session.execute(
+            select(User).where(User.id == user.id).with_for_update()
+        )).scalar_one_or_none()
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        now = datetime.utcnow()
+        is_active = bool(
+            user_row.plus_tier == "indy_plus"
+            and user_row.plus_expires_at
+            and user_row.plus_expires_at > now
+        )
+        if not is_active:
+            raise HTTPException(403, "Только для Indy+")
+        if (
+            user_row.last_plus_case_at
+            and user_row.last_plus_case_at.date() == now.date()
+        ):
+            raise HTTPException(400, "Ты уже получал кейс сегодня")
+
+        card = (await session.execute(
+            select(Card)
+            .where(
+                Card.rarity.in_(["rare", "epic", "mythic", "legendary"]),
+                Card.is_active == True,
+            )
+            .order_by(func.random())
+            .limit(1)
+        )).scalar_one_or_none()
+        if card is None:
+            raise HTTPException(404, "Нет доступных карт")
+
+        session.add(UserCard(
+            user_id=user_row.id,
+            card_id=card.id,
+            acquired_price=0,
+        ))
+        user_row.last_plus_case_at = now
+        await session.commit()
+
+        return {
+            "ok": True,
+            "card": {
+                "id": card.id,
+                "name": card.name,
+                "rarity": card.rarity,
+                "price": card.current_price,
+                "image_url": (
+                    f"/api/cards/{card.id}/image"
+                    if card.image_file_id else None
+                ),
+            },
         }
 
 
