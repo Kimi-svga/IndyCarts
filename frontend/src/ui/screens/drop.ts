@@ -3,6 +3,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { renderDropX10 } from '@/ui/screens/drop-x10';
 
 interface DropResult {
   ok: boolean;
@@ -74,6 +75,8 @@ export async function renderDrop(container: HTMLElement): Promise<void> {
   counter.id = 'drop-counter';
   container.appendChild(counter);
 
+  let updateX10Attempts: ((attempts: number) => void) | null = null;
+
   const updateCounter = async () => {
     try {
       const me = await apiFetch<MeData>('/api/me');
@@ -90,6 +93,7 @@ export async function renderDrop(container: HTMLElement): Promise<void> {
       if (btnEl) {
         btnEl.disabled = me.daily_attempts <= 0;
       }
+      updateX10Attempts?.(me.daily_attempts);
     } catch (e) {
       console.error('[drop] failed to load me', e);
     }
@@ -200,6 +204,8 @@ export async function renderDrop(container: HTMLElement): Promise<void> {
 
     await updateCounter();
   });
+
+  updateX10Attempts = await renderDropX10(container, updateCounter);
 }
 
 function showToast(text: string, type: 'success' | 'error' | 'info' | 'cursed'): void {
