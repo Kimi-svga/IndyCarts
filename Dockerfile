@@ -9,9 +9,10 @@ WORKDIR /build
 COPY frontend/package*.json ./frontend/
 RUN cd frontend && npm install --no-audit --no-fund
 
-# Копируем core и scripts для трансформера
-COPY core/ ./core/
-COPY scripts/ ./scripts/
+# Копируем backend и scripts для трансформера
+COPY backend/__init__.py ./backend/__init__.py
+COPY backend/core/ ./backend/core/
+COPY backend/scripts/ ./backend/scripts/
 
 # Debian-образ — ставим Python через apt
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Трансформер Python → TS
-RUN python3 /build/scripts/transform.py || true
+RUN python3 /build/backend/scripts/transform.py || true
 
 # Копируем остальной frontend
 COPY frontend/ ./frontend/
@@ -52,4 +53,4 @@ COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
 
 EXPOSE 8000
 
-CMD ["python", "-m", "indycarts"]
+CMD ["python", "-m", "backend"]

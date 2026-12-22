@@ -83,10 +83,10 @@ The application reads environment variables. Do not commit tokens or other secre
 Start the application with:
 
 ```bash
-python -m indycarts
+python -m backend
 ```
 
-`main.py` is kept as a compatibility entry point, so `python main.py` also works.
+`main.py` and `indycarts.py` are kept as compatibility entry points, so `python main.py` and `python -m indycarts` also work.
 
 ### Mini app
 
@@ -100,7 +100,7 @@ FastAPI serves the built files from `frontend/dist` when they exist.
 
 ### Tests
 
-Tests are in `tests/` and can be run with:
+Tests are in `backend/tests/` and can be run with:
 
 ```bash
 pytest
@@ -110,26 +110,26 @@ pytest
 
 Start with `/start`. The in-bot `/help` command shows the commands available for your role, and most actions are also available through menu buttons.
 
-The role-based command list is maintained in [bot/handlers/help.py](bot/handlers/help.py).
+The role-based command list is maintained in [backend/bot/handlers/help.py](backend/bot/handlers/help.py).
 
 ## Project structure
 
 ```text
 .
-├── api/                 # FastAPI routers
-├── bot/                 # Telegram handlers, keyboards, and middleware
-├── core/                # Configuration and application constants
-├── db/                  # Database models and sessions
-├── services/            # Game logic
-├── indycarts/           # Application entrypoint and background tasks
-│   ├── bot.py
-│   ├── web.py
-│   ├── runner.py
-│   └── tasks/
+├── backend/             # Python backend, scripts, data, and tests
+│   ├── api/
+│   ├── bot/
+│   ├── core/
+│   ├── data/
+│   ├── db/
+│   ├── indycarts/
+│   ├── scripts/
+│   ├── services/
+│   └── tests/
 ├── frontend/            # TypeScript + Vite mini app
-├── scripts/             # Data generation and transformation scripts
-├── tests/               # Tests
+├── docs/                # Documentation and README assets
 ├── main.py              # Compatibility entry point
+├── indycarts.py         # Legacy module entry point
 └── Dockerfile
 ```
 
@@ -138,7 +138,7 @@ The role-based command list is maintained in [bot/handlers/help.py](bot/handlers
 1. Create a web service from this repository.
 2. Select Python 3.12 and add the environment variables listed above.
 3. Use `pip install -r requirements.txt` as the build command.
-4. Use `python -m indycarts` as the start command.
+4. Use `python -m backend` as the start command.
 5. Set `WEBHOOK_URL` to the service's public HTTPS URL.
 
 The app registers the Telegram webhook at `/webhook` on startup. The health endpoint is `/health`.
