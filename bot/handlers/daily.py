@@ -73,6 +73,7 @@ async def cb_daily(query: CallbackQuery) -> None:
         attempts_grant = await _attempts_for(session, user)
 
         user.balance += settings.DAILY_MONEY
+        user.snowflakes += 50
         user.daily_streak += 1
         user.daily_attempts += attempts_grant
         user.last_attempt_date = today
@@ -93,6 +94,7 @@ async def cb_daily(query: CallbackQuery) -> None:
         query,
         f"🎁 <b>Ежедневный бонус</b>\n\n"
         f"💰 +{settings.DAILY_MONEY}\n"
+        f"❄️ +50 снежинок\n"
         f"🎴 +{attempts_grant} попыток\n"
         f"🔥 Стрик: <b>{streak}</b>\n\n"
         f"🎴 Всего попыток: <b>{total_attempts}</b>\n"

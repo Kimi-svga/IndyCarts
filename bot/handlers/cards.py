@@ -926,6 +926,7 @@ async def cb_drop(query: CallbackQuery) -> None:
             serial_number=serial,
         ))
         user.daily_attempts -= 1
+        user.snowflakes += 10
 
         money_bonus = bonuses.money_bonus if bonuses else 0.0
         bonus_money = 0
@@ -974,6 +975,7 @@ async def cb_drop(query: CallbackQuery) -> None:
         f"Цена: {card_price:,}{limit_text}\n"
         f"{ownership_text}"
         f"{bonus_line}\n\n"
+        f"❄️ +10 снежинок\n"
         f"Осталось: <b>{remaining}</b>"
     )
 
@@ -1028,6 +1030,7 @@ async def cb_drop_10(query: CallbackQuery) -> None:
                 total_value += card.current_price
 
         user.daily_attempts -= 10
+        user.snowflakes += 100
         await session.commit()
 
         await award_clan_score(session, user.id, "drop", 10)
@@ -1036,6 +1039,7 @@ async def cb_drop_10(query: CallbackQuery) -> None:
 
         text = f"🎴 <b>Массовый дроп (10 карт)</b>\n\n"
         text += f"💰 Общая стоимость: <b>{total_value:,}</b>\n"
+        text += f"❄️ +100 снежинок\n"
         text += f"🎴 Осталось попыток: <b>{remaining}</b>\n\n"
         
         for i, (card, is_iw, is_cursed) in enumerate(results, 1):
@@ -1075,18 +1079,18 @@ async def cb_merge(query: CallbackQuery) -> None:
         if user is None:
             return
 
-        result = await merge_cards(session, user.id, rarity)
+        result = await merge_cards(session, user.id, rarity, snowflakes_reward=20)
 
     if not result.ok:
         await safe_answer(query, result.reason, show_alert=True)
         return
 
     if result.result == "burn":
-        await safe_render(query, "❌ <b>Фейл!</b>\n\nКарты сгорели.", get_merge_menu())
+        await safe_render(query, "❌ <b>Фейл!</b>\n\nКарты сгорели.\n\n❄️ +20 снежинок", get_merge_menu())
     else:
         await safe_render(
             query,
-            f"✅ <b>Успех!</b>\n\nПолучена: {RARITY_NAMES[result.result]}\n{result.card_name}",
+            f"✅ <b>Успех!</b>\n\nПолучена: {RARITY_NAMES[result.result]}\n{result.card_name}\n\n❄️ +20 снежинок",
             get_merge_menu(),
         )
 
