@@ -15,10 +15,11 @@ export type ScreenName =
   | 'rating'
   | 'clan'
   | 'auction'
+  | 'more'
   // Админка
   | 'terminal'
   | 'player'
-  // Заглушки
+  // Дополнительные разделы
   | 'ref'
   | 'plus'
   // Зимний ивент

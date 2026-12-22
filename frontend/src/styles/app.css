@@ -875,6 +875,14 @@
   .drop-x10-card-meta { align-items: flex-start; flex-direction: column; }
 }
 
+.ref-link { margin-top: 12px; padding: 10px; overflow-wrap: anywhere; color: var(--text-dim); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; }
+.plus-status.active { border-color: var(--gold); }
+.plus-benefit { align-items: flex-start; gap: 10px; }
+.plus-benefit iconify-icon { flex-shrink: 0; color: var(--accent); }
+.plus-benefit-body { min-width: 0; }
+.plus-benefit-title { color: var(--text); font-size: 13px; }
+.plus-benefit-desc { color: var(--text-dim); font-size: 12px; }
+
 /* ═══ PVP ═══ */
 
 .pvp-actions {

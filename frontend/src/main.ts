@@ -34,6 +34,9 @@ import { renderTerminal } from '@/ui/screens/terminal';
 import { renderPlayer } from '@/ui/screens/player';
 import { renderAdvent } from '@/ui/screens/advent';
 import { renderWinterShop } from '@/ui/screens/winter-shop';
+import { renderMore } from '@/ui/screens/more';
+import { renderRef } from '@/ui/screens/ref';
+import { renderPlus } from '@/ui/screens/plus';
 
 interface MeData {
   telegram_id: number;
@@ -146,7 +149,7 @@ router.register('bank', async (el) => {
 });
 
 router.register('shop', async (el) => {
-  await renderShop(el);
+  await renderShop(el, router);
   updateBottomNav(null);
 });
 
@@ -198,26 +201,19 @@ router.register('player', async (el) => {
   updateBottomNav(null);
 });
 
-// ─── Заглушки ───
-
-router.register('ref', (el) => {
-  el.innerHTML = `
-    <div class="empty-state">
-      <iconify-icon icon="lucide:users" width="64" height="64"></iconify-icon>
-      <div class="empty-text">РЕФЕРАЛКА</div>
-      <div class="empty-sub">Скоро</div>
-    </div>
-  `;
+router.register('more', (el) => {
+  renderMore(el, router);
+  updateBottomNav(null);
 });
 
-router.register('plus', (el) => {
-  el.innerHTML = `
-    <div class="empty-state">
-      <iconify-icon icon="lucide:gem" width="64" height="64"></iconify-icon>
-      <div class="empty-text">INDY+</div>
-      <div class="empty-sub">Открой бота → /plus</div>
-    </div>
-  `;
+router.register('ref', async (el) => {
+  await renderRef(el);
+  updateBottomNav(null);
+});
+
+router.register('plus', async (el) => {
+  await renderPlus(el);
+  updateBottomNav(null);
 });
 
 // ─── Глобальная функция для поиска ───
