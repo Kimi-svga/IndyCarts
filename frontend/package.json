@@ -7,8 +7,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "cd .. && python scripts/transform.py || true",
-    "prebuild": "cd .. && python scripts/transform.py || true",
+    "predev": "cd .. && python backend/scripts/transform.py || true",
+    "prebuild": "cd .. && python backend/scripts/transform.py || true",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview"

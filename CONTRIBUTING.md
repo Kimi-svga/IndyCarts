@@ -264,43 +264,34 @@ docs: update README with support system
 📁 Project Structure
 
 ```
-indycarts/
-├── bot/
-│   ├── handlers/       # Command handlers
-│   ├── keyboards/      # Inline keyboards
-│   ├── middlewares/    # Middleware (log, user, ban)
-│   └── utils/          # Utilities (stable, decorators, actions)
-├── core/
-│   ├── config.py       # Settings (pydantic-settings)
-│   ├── constants.py    # Game constants
-│   ├── logger.py       # Logger
-│   └── exceptions.py   # Custom exceptions
-├── db/
-│   ├── models.py       # SQLAlchemy models
-│   └── session.py      # AsyncSession
-├── services/
-│   ├── drop.py         # Drop logic
-│   ├── economy.py      # Price formulas
-│   ├── market.py       # Market
-│   ├── merge.py        # Card merge
-│   ├── pvp.py          # Elo & seasons
-│   └── bank.py         # Loans
-├── indycarts/          # Application package
-├── main.py             # Compatibility entry point
+.
+├── backend/             # Python backend, scripts, data, and tests
+│   ├── api/
+│   ├── bot/
+│   ├── core/
+│   ├── data/
+│   ├── db/
+│   ├── indycarts/
+│   ├── scripts/
+│   ├── services/
+│   └── tests/
+├── frontend/
+├── docs/
+├── main.py              # Compatibility entry point
+├── indycarts.py         # Legacy module entry point
 ├── requirements.txt
-├── .env.example
 └── README.md
 ```
 
 Where to add new code:
 
 What Where
-New bot command bot/handlers/
-New keyboard bot/keyboards/
-New business logic services/
-New DB model db/models.py
-New constant core/constants.py
-New setting core/config.py
+New bot command backend/bot/handlers/
+New keyboard backend/bot/keyboards/
+New business logic backend/services/
+New DB model backend/db/models.py
+New constant backend/core/constants.py
+New setting backend/core/config.py
 
 ---
 
@@ -321,7 +312,7 @@ New setting core/config.py
 Local testing:
 
 ```bash
-python -m indycarts
+python -m backend
 ```
 
 Test checklist before PR:
@@ -332,7 +323,7 @@ Test checklist before PR:
 ☐ Database migrations applied
 ☐ No console warnings
 
-Future: pytest for services (services/drop.py, services/economy.py, etc.).
+Future: pytest for services (backend/services/drop.py, backend/services/economy.py, etc.).
 
 ---
 
