@@ -74,7 +74,8 @@ The application reads environment variables. Do not commit tokens or other secre
 | --- | --- | --- |
 | `BOT_TOKEN` | Yes | Token from [@BotFather](https://t.me/BotFather). |
 | `DATABASE_URL` | Yes | Asynchronous PostgreSQL connection URL. |
-| `WEBHOOK_URL` | Yes | Public HTTPS base URL; the app adds `/webhook`. |
+| `WEBHOOK_URL` | Yes locally | Public HTTPS base URL; optional override on Render. |
+| `RENDER_EXTERNAL_URL` | No | Render sets this automatically; used when `WEBHOOK_URL` is empty. |
 | `WEBHOOK_SECRET` | Yes | Secret token for the Telegram webhook. |
 | `ADMIN_IDS` | No | JSON list of administrator Telegram IDs. |
 | `OWNER_IDS` | No | JSON list of owner Telegram IDs. |
@@ -139,7 +140,7 @@ The role-based command list is maintained in [backend/bot/handlers/help.py](back
 2. Select Python 3.12 and add the environment variables listed above.
 3. Use `pip install -r requirements.txt` as the build command.
 4. Use `python -m backend` as the start command.
-5. Set `WEBHOOK_URL` to the service's public HTTPS URL.
+5. Nothing else is needed on Render: the app uses `RENDER_EXTERNAL_URL` automatically. Set `WEBHOOK_URL` only to override it.
 
 The app registers the Telegram webhook at `/webhook` on startup. The health endpoint is `/health`.
 

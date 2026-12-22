@@ -31,6 +31,7 @@ from backend.indycarts.tasks import (
     clan_invites_expire_task,
     clan_weekly_reset_task,
 )
+from backend.indycarts.webhook import resolve_webhook_url
 
 logger = setup_logger()
 
@@ -38,6 +39,7 @@ logger = setup_logger()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("🚀 Запуск Indy Carts v1.9.0 (Visual Merge)...")
+    webhook_url = resolve_webhook_url(settings.WEBHOOK_URL, settings.RENDER_EXTERNAL_URL)
 
     registry = BackgroundTaskRegistry()
 
@@ -60,7 +62,6 @@ async def lifespan(app: FastAPI):
     registry.spawn(cursed_cards_task(), name="cursed_cards") # 👈 ДОБАВИЛИ
     registry.spawn(clan_weekly_reset_task(), name="clan_weekly_reset")
     # ═══ Webhook ═══
-    webhook_url = f"{settings.WEBHOOK_URL}/webhook"
     try:
         await bot.delete_webhook(drop_pending_updates=True)
     except Exception:

@@ -6,7 +6,8 @@ class Settings(BaseSettings):
 
     # Telegram
     BOT_TOKEN: str
-    WEBHOOK_URL: str
+    WEBHOOK_URL: str | None = None
+    RENDER_EXTERNAL_URL: str | None = None
     WEBHOOK_SECRET: str
     ADMIN_IDS: list[int] = []
 

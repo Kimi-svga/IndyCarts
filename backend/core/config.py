@@ -5,7 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     BOT_TOKEN: str
-    WEBHOOK_URL: str
+    WEBHOOK_URL: str | None = None
+    RENDER_EXTERNAL_URL: str | None = None
     WEBHOOK_SECRET: str
     ADMIN_IDS: list[int] = []
     OWNER_IDS: list[int] = []
