@@ -1,4 +1,4 @@
-"""Магазин: попытки, премиум, гемы."""
+"""Магазин: попытки, премиум, гемы, зимний магазин."""
 
 from datetime import date
 
@@ -9,13 +9,16 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
 from bot.keyboards.main import MainMenu
-from bot.keyboards.shop import ShopMenu, get_shop_menu, get_attempts_menu, get_gems_menu
+from bot.keyboards.shop import (
+    ShopMenu, WinterShopMenu,
+    get_shop_menu, get_attempts_menu, get_gems_menu, get_winter_shop_menu,
+)
 from bot.keyboards.premium import PremiumMenu, get_premium_menu
 from bot.handlers.premium import PremiumState
 from bot.utils.stable import safe_answer, safe_render
 from core.config import settings
 from core.logger import setup_logger
-from db.models import User, PremiumShopItem
+from db.models import User, PremiumShopItem, WinterShopItem, Card, UserCard
 from db.session import AsyncSessionLocal
 
 router = Router()
@@ -251,3 +254,85 @@ async def cb_premium_buy(query: CallbackQuery, callback_data: PremiumMenu, state
             user.nick_color = "gold"
             await session.commit()
             return await safe_answer(query, "✅ Цветной ник активирован!", show_alert=True)
+
+
+# ═════════════════════════════════════════════
+# ЗИМНИЙ МАГАЗИН
+# ═════════════════════════════════════════════
+
+@router.callback_query(ShopMenu.filter(F.action == "winter"))
+async def cb_shop_winter(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id)
+        )).scalar_one_or_none()
+        if not user:
+            return await safe_render(query, "❌ Сначала /start", get_shop_menu())
+
+        items = (await session.execute(
+            select(WinterShopItem).where(WinterShopItem.is_active == True)
+        )).scalars().all()
+        snowflakes = user.snowflakes
+
+    if not items:
+        return await safe_render(
+            query,
+            f"🎄 <b>Зимний магазин</b>\n\n"
+            f"Баланс: <b>{snowflakes} ❄️</b>\n\n"
+            f"<i>Товаров пока нет. Загляни позже! ❄️</i>",
+            get_winter_shop_menu([], snowflakes),
+        )
+
+    text = (
+        f"🎄 <b>Зимний магазин</b>\n\n"
+        f"Баланс: <b>{snowflakes} ❄️</b>\n\n"
+        f"Обmeni снежинки на эксклюзивные награды!"
+    )
+    await safe_render(query, text, get_winter_shop_menu(items, snowflakes))
+
+
+@router.callback_query(WinterShopMenu.filter(F.action == "buy"))
+async def cb_winter_buy(query: CallbackQuery, callback_data: WinterShopMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == query.from_user.id).with_for_update()
+        )).scalar_one_or_none()
+        if not user:
+            return await safe_answer(query, "❌ Сначала /start", show_alert=True)
+
+        item = await session.get(WinterShopItem, callback_data.item_id)
+        if not item or not item.is_active:
+            return await safe_answer(query, "❌ Товар не найден", show_alert=True)
+
+        if user.snowflakes < item.price:
+            return await safe_answer(
+                query,
+                f"❌ Нужно {item.price} снежинок. У тебя {user.snowflakes}.",
+                show_alert=True,
+            )
+
+        user.snowflakes -= item.price
+
+        if item.card_id:
+            card = await session.get(Card, item.card_id)
+            if card:
+                session.add(UserCard(
+                    user_id=user.id,
+                    card_id=card.id,
+                    acquired_price=0,
+                ))
+
+        await session.commit()
+        remaining = user.snowflakes
+        item_name = item.name
+
+    await safe_render(
+        query,
+        f"✅ <b>Куплено!</b>\n\n"
+        f"🎁 {item_name}\n"
+        f"❄️ -{item.price} снежинок\n\n"
+        f"Осталось: <b>{remaining} ❄️</b>",
+        get_winter_shop_menu([], remaining),
+    )

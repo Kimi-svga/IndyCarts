@@ -24,6 +24,7 @@ async def merge_cards(
     session: AsyncSession,
     user_id: int,
     rarity: str,
+    snowflakes_reward: int = 0,
 ) -> MergeResult:
     if rarity not in MERGE_RULES:
         return MergeResult(ok=False, reason="Эту редкость нельзя объединить")
@@ -50,6 +51,13 @@ async def merge_cards(
 
     for c in cards:
         await session.delete(c)
+
+    # Начисляем снежинки за слияние
+    if snowflakes_reward > 0:
+        from db.models import User
+        user = await session.get(User, user_id)
+        if user:
+            user.snowflakes += snowflakes_reward
 
     if random.random() < rule["chance"]:
         new_card = await Drop.get_random_card(session, rule["result"])

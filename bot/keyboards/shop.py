@@ -12,11 +12,31 @@ class ShopMenu(CallbackData, prefix="shop"):
     amount: int = 0
 
 
+class WinterShopMenu(CallbackData, prefix="winter_shop"):
+    action: str
+    item_id: int = 0
+
+
 def get_shop_menu() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     b.button(text="🎴 Попытки", callback_data=ShopMenu(action="attempts"))
     b.button(text="💎 Премиум", callback_data=ShopMenu(action="premium"))
+    b.button(text="🎄 Зимний магазин", callback_data=ShopMenu(action="winter"))
     b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
+    b.adjust(1)
+    return b.as_markup()
+
+
+def get_winter_shop_menu(items: list, snowflakes: int) -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    for item in items:
+        icon = item.icon or "🎁"
+        card_text = f" 🃏" if item.card_id else ""
+        b.button(
+            text=f"{icon} {item.name}{card_text} — {item.price} ❄️",
+            callback_data=WinterShopMenu(action="buy", item_id=item.id),
+        )
+    b.button(text="🔙 Назад в магазин", callback_data=ShopMenu(action="back_to_shop"))
     b.adjust(1)
     return b.as_markup()
 
