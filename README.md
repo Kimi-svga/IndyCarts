@@ -332,7 +332,7 @@ indycarts/
 │   └── trade_ai.py     # (optional) Trade AI
 ├── frontend/           # React WebApp
 │   └── dist/           # Build output
-├── api.py              # API endpoints
+├── api/                # API endpoints (domain routers)
 ├── bot_instance.py     # Bot instance
 ├── main.py             # Entry point
 ├── requirements.txt
