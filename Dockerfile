@@ -52,4 +52,4 @@ COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
 
 EXPOSE 8000
 
-CMD ["python", "main.py"] 
+CMD ["python", "-m", "indycarts"]

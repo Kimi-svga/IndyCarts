@@ -285,7 +285,8 @@ indycarts/
 │   ├── merge.py        # Card merge
 │   ├── pvp.py          # Elo & seasons
 │   └── bank.py         # Loans
-├── main.py             # Entry point
+├── indycarts/          # Application package
+├── main.py             # Compatibility entry point
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -320,7 +321,7 @@ New setting core/config.py
 Local testing:
 
 ```bash
-python main.py
+python -m indycarts
 ```
 
 Test checklist before PR:

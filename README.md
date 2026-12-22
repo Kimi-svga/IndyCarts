@@ -183,7 +183,7 @@ ADMIN_IDS Admin Telegram IDs (JSON)
 5. Run
 
 ```bash
-python main.py
+python -m indycarts
 ```
 
 ---
@@ -194,7 +194,7 @@ python main.py
 
 · Repository: your GitHub repo
 · Build Command: pip install -r requirements.txt
-· Start Command: python main.py
+· Start Command: python -m indycarts
 · Environment: Python 3.12
 
 2. Environment Variables
@@ -334,7 +334,8 @@ indycarts/
 │   └── dist/           # Build output
 ├── api/                # API endpoints (domain routers)
 ├── bot_instance.py     # Bot instance
-├── main.py             # Entry point
+├── indycarts/          # Application package
+├── main.py             # Compatibility entry point
 ├── requirements.txt
 ├── .env.example
 └── README.md
