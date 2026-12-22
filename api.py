@@ -332,6 +332,7 @@ async def drop_card(user: User = Depends(get_current_user)):
             serial_number=serial,
         ))
         user_row.daily_attempts -= 1
+        user_row.snowflakes += 10
 
         bonus_money = 0
         if bonuses and bonuses.money_bonus > 0:
@@ -359,6 +360,93 @@ async def drop_card(user: User = Depends(get_current_user)):
             "bonus_money": bonus_money,
             "attempts_left": user_row.daily_attempts,
             "new_balance": user_row.balance,
+            "snowflakes_gained": 10,
+            "snowflakes": user_row.snowflakes,
+        }
+
+
+@router.post("/drop/x10")
+async def drop_x10(user: User = Depends(get_current_user)):
+    from services.drop import Drop
+    from services.clan import get_clan_bonuses, get_user_clan
+
+    async with AsyncSessionLocal() as session:
+        user_row = (await session.execute(
+            select(User).where(User.id == user.id).with_for_update()
+        )).scalar_one_or_none()
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        if user_row.daily_attempts < 10:
+            raise HTTPException(
+                400,
+                f"Нужно 10 попыток. У тебя {user_row.daily_attempts}.",
+            )
+
+        clan, _ = await get_user_clan(session, user_row.id)
+        bonuses = get_clan_bonuses(clan.level) if clan else None
+        drop_bonus = bonuses.drop_bonus if bonuses else 0.0
+        bonus_money = (
+            int(10 * (1 + bonuses.money_bonus)) * 10
+            if bonuses and bonuses.money_bonus > 0
+            else 0
+        )
+
+        results = []
+        total_value = 0
+
+        for _ in range(10):
+            card, is_iw, is_cursed = await Drop.drop_card_with_bonus(
+                session,
+                drop_bonus,
+            )
+            if card is None:
+                raise HTTPException(500, "Нет карт в базе")
+
+            serial = card.issued if card.max_supply is not None else None
+            session.add(UserCard(
+                user_id=user_row.id,
+                card_id=card.id,
+                is_iw=is_iw,
+                is_cursed=is_cursed,
+                acquired_price=card.current_price,
+                serial_number=serial,
+            ))
+            results.append({
+                "card": {
+                    "id": card.id,
+                    "name": card.name,
+                    "rarity": card.rarity,
+                    "team": card.team,
+                    "year": card.year,
+                    "price": card.current_price,
+                    "image_url": (
+                        f"/api/cards/{card.id}/image"
+                        if card.image_file_id else None
+                    ),
+                    "max_supply": card.max_supply,
+                    "issued": card.issued,
+                },
+                "is_iw": is_iw,
+                "is_cursed": is_cursed,
+                "serial": serial,
+            })
+            total_value += card.current_price
+
+        user_row.daily_attempts -= 10
+        user_row.snowflakes += 100
+        user_row.balance += bonus_money
+        await session.commit()
+
+        return {
+            "ok": True,
+            "cards": results,
+            "total_value": total_value,
+            "bonus_money": bonus_money,
+            "attempts_left": user_row.daily_attempts,
+            "new_balance": user_row.balance,
+            "snowflakes_gained": 100,
+            "snowflakes": user_row.snowflakes,
         }
 
 
