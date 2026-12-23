@@ -15,40 +15,57 @@ export function createHeader(router: Router): HTMLElement {
   header.className = 'app-header';
 
   header.innerHTML = `
-    <div class="app-header-title">
-      VISUAL <span>MERGE</span>
+    <div class="hdr-brand" data-action="home" role="button" tabindex="0" aria-label="На главную">
+      <svg class="hdr-mark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 10 L24 40 L40 10" />
+        <path d="M8 10 L8 24 L24 14 L40 24 L40 10" />
+      </svg>
+      <div class="hdr-word">VISUAL <span>MERGE</span></div>
       <iconify-icon class="winter-flake" icon="lucide:snowflake" width="16" height="16"></iconify-icon>
     </div>
-    <button class="app-header-btn" data-action="search" title="Поиск игрока">
-      <iconify-icon icon="lucide:search" width="18" height="18"></iconify-icon>
-    </button>
-    <button class="app-header-btn notif-btn" data-action="notifications" title="Уведомления">
-      <iconify-icon icon="lucide:bell" width="18" height="18"></iconify-icon>
-      <span class="notif-dot hidden" id="notif-dot">0</span>
-    </button>
-    <button class="app-header-btn" data-action="settings" title="Настройки">
-      <iconify-icon icon="lucide:settings" width="18" height="18"></iconify-icon>
-    </button>
-    <button class="app-header-btn" data-action="terminal" title="Admin">
-      <iconify-icon icon="lucide:terminal" width="18" height="18"></iconify-icon>
-    </button>
-    <button class="candy-btn" data-action="candy" type="button" title="?">
-      <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <pattern id="vmCaneStripes" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="#ffffff"/>
-            <rect width="4" height="8" fill="#e63946"/>
-          </pattern>
-        </defs>
-        <path d="M 10 28 L 10 14 Q 10 6 18 6 Q 24 6 24 12 L 24 18"
-              fill="none" stroke="url(#vmCaneStripes)" stroke-width="6" stroke-linecap="round"/>
-        <path d="M 11 28 L 11 15 Q 11 9 17 9 Q 21 9 21 13"
-              fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </button>
+    <div class="hdr-actions">
+      <button class="app-header-btn hdr-btn" data-action="search" title="Поиск игрока">
+        <iconify-icon icon="lucide:search" width="15" height="15"></iconify-icon>
+      </button>
+      <button class="app-header-btn hdr-btn notif-btn" data-action="notifications" title="Уведомления">
+        <iconify-icon icon="lucide:bell" width="15" height="15"></iconify-icon>
+        <span class="notif-dot hidden" id="notif-dot">0</span>
+      </button>
+      <button class="app-header-btn hdr-btn" data-action="more" title="Ещё">
+        <iconify-icon icon="lucide:layout-grid" width="15" height="15"></iconify-icon>
+      </button>
+      <button class="app-header-btn hdr-btn" data-action="settings" title="Настройки">
+        <iconify-icon icon="lucide:settings" width="15" height="15"></iconify-icon>
+      </button>
+      <button class="app-header-btn hdr-btn" data-action="terminal" title="Admin">
+        <iconify-icon icon="lucide:terminal" width="15" height="15"></iconify-icon>
+      </button>
+      <button class="candy-btn hdr-candy" data-action="candy" type="button" title="?">
+        <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <pattern id="vmCaneStripes" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="8" height="8" fill="#ffffff"/>
+              <rect width="4" height="8" fill="#e63946"/>
+            </pattern>
+          </defs>
+          <path d="M 10 28 L 10 14 Q 10 6 18 6 Q 24 6 24 12 L 24 18"
+                fill="none" stroke="url(#vmCaneStripes)" stroke-width="6" stroke-linecap="round"/>
+          <path d="M 11 28 L 11 15 Q 11 9 17 9 Q 21 9 21 13"
+                fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
   `;
 
   const modal = new SettingsModal();
+
+  header.querySelector('[data-action="home"]')?.addEventListener('click', () => {
+    void router.navigate('menu');
+  });
+
+  header.querySelector('[data-action="more"]')?.addEventListener('click', () => {
+    void router.navigate('more');
+  });
 
   header
     .querySelector('[data-action="search"]')

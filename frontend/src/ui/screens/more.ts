@@ -2,6 +2,8 @@ import type { Router } from '../router';
 import { createBentoGrid, type BentoItem } from '../components/bento';
 
 const ITEMS: BentoItem[] = [
+  { screen: 'drop', icon: 'lucide:gift', label: 'Дроп', description: 'Карты и колода ×10' },
+  { screen: 'market', icon: 'lucide:trending-up', label: 'Биржа', description: 'Покупка карт' },
   { screen: 'rating', icon: 'lucide:trophy', label: 'Рейтинг', description: 'Топ игроков' },
   { screen: 'ref', icon: 'lucide:users', label: 'Рефералка', description: 'Друзья и награды' },
   { screen: 'plus', icon: 'lucide:gem', label: 'Indy+', description: 'Преимущества подписки', size: 'wide' },
