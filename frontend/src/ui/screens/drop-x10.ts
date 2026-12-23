@@ -136,6 +136,13 @@ export async function renderDropX10(
   };
 }
 
+export async function renderDropX10Screen(
+  container: HTMLElement,
+  onDrop: () => Promise<void> = async () => undefined,
+): Promise<void> {
+  await renderDropX10(container, onDrop);
+}
+
 function renderResult(container: HTMLElement, data: DropX10Response): void {
   const bonuses: string[] = [];
   if (data.bonus_money > 0) bonuses.push(`💰 +${formatNumber(data.bonus_money)} монет`);

@@ -40,7 +40,10 @@ const RARITY_LABEL: Record<string, string> = {
   season: 'SEASON',
 };
 
-export async function renderDrop(container: HTMLElement): Promise<void> {
+export async function renderDrop(
+  container: HTMLElement,
+  onUpdate?: () => void | Promise<void>,
+): Promise<void> {
   const title = document.createElement('div');
   title.className = 'info-card-title';
   title.style.padding = '0 4px';
@@ -94,6 +97,7 @@ export async function renderDrop(container: HTMLElement): Promise<void> {
         btnEl.disabled = me.daily_attempts <= 0;
       }
       updateX10Attempts?.(me.daily_attempts);
+      await onUpdate?.();
     } catch (e) {
       console.error('[drop] failed to load me', e);
     }

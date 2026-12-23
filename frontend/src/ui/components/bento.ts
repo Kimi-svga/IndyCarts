@@ -1,12 +1,13 @@
 import type { Router, ScreenName } from '../router';
 
-export type BentoSize = 'normal' | 'wide' | 'tall';
+export type BentoSize = 'normal' | 'wide' | 'tall' | 'hero' | 'full';
 
 export interface BentoItem {
   screen: ScreenName;
   icon: string;
   label: string;
   description?: string;
+  value?: string;
   size?: BentoSize;
 }
 
@@ -22,6 +23,7 @@ export function createBentoGrid(items: BentoItem[], router: Router): HTMLElement
       <iconify-icon class="bento-icon" icon="${item.icon}" width="24" height="24"></iconify-icon>
       <div class="bento-body">
         <div class="menu-label bento-label">${escapeHtml(item.label)}</div>
+        ${item.value !== undefined ? `<div class="bento-value">${escapeHtml(item.value)}</div>` : ''}
         ${item.description ? `<div class="bento-description">${escapeHtml(item.description)}</div>` : ''}
       </div>
     `;
