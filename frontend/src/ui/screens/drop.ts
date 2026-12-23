@@ -43,6 +43,7 @@ const RARITY_LABEL: Record<string, string> = {
 export async function renderDrop(
   container: HTMLElement,
   onUpdate?: () => void | Promise<void>,
+  onOpenX10?: () => void,
 ): Promise<void> {
   const title = document.createElement('div');
   title.className = 'info-card-title';
@@ -77,6 +78,18 @@ export async function renderDrop(
   counter.className = 'drop-counter';
   counter.id = 'drop-counter';
   container.appendChild(counter);
+
+  if (onOpenX10) {
+    const x10Entry = document.createElement('button');
+    x10Entry.type = 'button';
+    x10Entry.className = 'sub-action drop-x10-entry';
+    x10Entry.innerHTML = `
+      <iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon>
+      ДРОП ×10 · СОБРАТЬ КОЛОДУ
+    `;
+    x10Entry.addEventListener('click', onOpenX10);
+    container.appendChild(x10Entry);
+  }
 
   let updateX10Attempts: ((attempts: number) => void) | null = null;
 

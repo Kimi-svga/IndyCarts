@@ -35,6 +35,7 @@ import { renderAuction } from '@/ui/screens/auction';
 import { renderTerminal } from '@/ui/screens/terminal';
 import { renderPlayer } from '@/ui/screens/player';
 import { renderAdvent } from '@/ui/screens/advent';
+import { renderFeed } from '@/ui/screens/feed';
 import { renderWinterShop } from '@/ui/screens/winter-shop';
 import { renderMore } from '@/ui/screens/more';
 import { renderRef } from '@/ui/screens/ref';
@@ -95,11 +96,6 @@ app.appendChild(screenContainer);
 const bottomNav = createBottomNav(router);
 app.appendChild(bottomNav);
 
-const credit = document.createElement('div');
-credit.className = 'design-credit';
-credit.textContent = 'Design by Expo';
-app.appendChild(credit);
-
 async function refreshMeData(): Promise<void> {
   try {
     meData = await apiFetch<MeData>('/api/me');
@@ -134,7 +130,7 @@ router.register('menu', (el) => {
 });
 
 router.register('profile', (el) => {
-  renderProfile(el, meData);
+  renderProfile(el, meData, router);
   updateBottomNav('profile');
 });
 
@@ -144,7 +140,7 @@ router.register('collection', async (el) => {
 });
 
 router.register('drop', async (el) => {
-  await renderDrop(el, refreshMeData);
+  await renderDrop(el, refreshMeData, () => void router.navigate('drop-x10'));
   updateBottomNav('drop');
 });
 
@@ -195,6 +191,11 @@ router.register('terminal', (el) => {
 
 router.register('advent', async (el) => {
   await renderAdvent(el);
+  updateBottomNav(null);
+});
+
+router.register('feed', async (el) => {
+  await renderFeed(el);
   updateBottomNav(null);
 });
 

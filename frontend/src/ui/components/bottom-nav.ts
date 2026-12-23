@@ -1,5 +1,5 @@
 /**
- * Bottom navigation — 5 кнопок.
+ * Bottom navigation — главная, карты, PvP и профиль.
  */
 
 import type { Router, ScreenName } from '../router';
@@ -11,24 +11,24 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { name: 'menu', icon: 'lucide:flag', label: 'МЕНЮ' },
-  { name: 'collection', icon: 'lucide:layers', label: 'КАРТЫ' },
-  { name: 'drop', icon: 'lucide:gift', label: 'ДРОП' },
-  { name: 'market', icon: 'lucide:trending-up', label: 'БИРЖА' },
-  { name: 'profile', icon: 'lucide:user', label: 'ПРОФИЛЬ' },
+  { name: 'menu', icon: 'lucide:home', label: 'Главная' },
+  { name: 'collection', icon: 'lucide:layers', label: 'Карты' },
+  { name: 'pvp', icon: 'lucide:swords', label: 'PvP' },
+  { name: 'profile', icon: 'lucide:user', label: 'Профиль' },
 ];
 
 export function createBottomNav(router: Router): HTMLElement {
-  const nav = document.createElement('div');
-  nav.className = 'app-bottom-nav';
+  const nav = document.createElement('nav');
+  nav.className = 'app-bottom-nav bottom-nav';
 
   for (const item of ITEMS) {
     const btn = document.createElement('button');
-    btn.className = 'app-nav-item';
+    btn.className = 'app-nav-item nav-item';
     btn.dataset.nav = item.name;
+    btn.type = 'button';
     btn.innerHTML = `
-      <iconify-icon icon="${item.icon}" width="20" height="20"></iconify-icon>
-      <div class="app-nav-label">${item.label}</div>
+      <iconify-icon icon="${item.icon}" class="nav-icon" width="20" height="20"></iconify-icon>
+      <span class="app-nav-label nav-label">${item.label}</span>
     `;
 
     btn.addEventListener('click', () => {
