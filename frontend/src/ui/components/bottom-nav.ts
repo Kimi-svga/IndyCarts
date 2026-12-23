@@ -1,5 +1,5 @@
 /**
- * Bottom navigation — главная, карты, PvP и профиль.
+ * Bottom navigation — главная, карты, дроп и профиль.
  */
 
 import type { Router, ScreenName } from '../router';
@@ -13,7 +13,7 @@ interface NavItem {
 const ITEMS: NavItem[] = [
   { name: 'menu', icon: 'lucide:home', label: 'Главная' },
   { name: 'collection', icon: 'lucide:layers', label: 'Карты' },
-  { name: 'pvp', icon: 'lucide:swords', label: 'PvP' },
+  { name: 'drop', icon: 'lucide:gift', label: 'Дроп' },
   { name: 'profile', icon: 'lucide:user', label: 'Профиль' },
 ];
 
