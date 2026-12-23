@@ -1,5 +1,7 @@
-import type { Router, ScreenName } from '../router';
+import type { Router } from '../router';
 import { renderBadgeIcon, type BadgeType } from '../components/badges';
+import { createTelegramAvatar } from '../components/avatar';
+import { createBentoGrid, type BentoItem } from '../components/bento';
 
 export interface MenuUser {
   username: string;
@@ -10,22 +12,16 @@ export interface MenuUser {
   plusTier?: string;
 }
 
-interface MenuItem {
-  screen: ScreenName;
-  icon: string;
-  label: string;
-}
-
-const ITEMS: MenuItem[] = [
-  { screen: 'collection', icon: 'lucide:layers', label: 'Карты' },
-  { screen: 'drop', icon: 'lucide:gift', label: 'Дроп' },
-  { screen: 'pvp', icon: 'lucide:swords', label: 'PvP' },
-  { screen: 'market', icon: 'lucide:trending-up', label: 'Биржа' },
-  { screen: 'auction', icon: 'lucide:target', label: 'Аукцион' },
-  { screen: 'shop', icon: 'lucide:shopping-cart', label: 'Магазин' },
-  { screen: 'bank', icon: 'lucide:landmark', label: 'Банк' },
-  { screen: 'clan', icon: 'lucide:shield', label: 'Кланы' },
-  { screen: 'more', icon: 'lucide:layout-grid', label: 'Ещё' },
+const ITEMS: BentoItem[] = [
+  { screen: 'collection', icon: 'lucide:layers', label: 'Карты', description: 'Коллекция и прогресс', size: 'wide' },
+  { screen: 'drop', icon: 'lucide:gift', label: 'Дроп', description: 'Новые карты каждый день', size: 'tall' },
+  { screen: 'pvp', icon: 'lucide:swords', label: 'PvP', description: 'PvP и рейтинг' },
+  { screen: 'market', icon: 'lucide:trending-up', label: 'Биржа', description: 'Купля и продажа' },
+  { screen: 'auction', icon: 'lucide:target', label: 'Аукцион', description: 'Ставки и выкуп', size: 'wide' },
+  { screen: 'shop', icon: 'lucide:shopping-cart', label: 'Магазин', description: 'Карты и попытки' },
+  { screen: 'bank', icon: 'lucide:landmark', label: 'Банк', description: 'Кредиты и доверие' },
+  { screen: 'clan', icon: 'lucide:shield', label: 'Кланы', description: 'Constructor’s Cup', size: 'wide' },
+  { screen: 'more', icon: 'lucide:layout-grid', label: 'Ещё', description: 'Рейтинг, рефералка и Indy+', size: 'wide' },
 ];
 
 export function renderMenu(
@@ -38,11 +34,10 @@ export function renderMenu(
 
   const username = user?.username ?? 'Гость';
   const balance = user?.balance ?? 0;
-  const firstLetter = username[0]?.toUpperCase() ?? '?';
   const badges = (user?.badges ?? []).filter(isBadgeType);
 
   hero.innerHTML = `
-    <div class="menu-avatar">${escapeHtml(firstLetter)}</div>
+    <div class="menu-avatar-slot"></div>
     <div class="menu-hero-info">
       <div class="menu-hero-username-row">
         <div class="menu-hero-username">@${escapeHtml(username)}</div>
@@ -55,6 +50,10 @@ export function renderMenu(
     </div>
   `;
 
+  hero.querySelector('.menu-avatar-slot')?.replaceWith(
+    createTelegramAvatar(username, 'menu-avatar'),
+  );
+
   const usernameRow = hero.querySelector('.menu-hero-username-row');
   if (usernameRow && badges.length > 0) {
     const badgesWrap = document.createElement('div');
@@ -66,21 +65,7 @@ export function renderMenu(
   }
 
   container.appendChild(hero);
-
-  const grid = document.createElement('div');
-  grid.className = 'menu-grid';
-  for (const item of ITEMS) {
-    const button = document.createElement('button');
-    button.className = 'menu-item';
-    button.type = 'button';
-    button.innerHTML = `
-      <iconify-icon icon="${item.icon}" width="24" height="24"></iconify-icon>
-      <div class="menu-label">${item.label}</div>
-    `;
-    button.addEventListener('click', () => void router.navigate(item.screen));
-    grid.appendChild(button);
-  }
-  container.appendChild(grid);
+  container.appendChild(createBentoGrid(ITEMS, router));
 }
 
 function isBadgeType(value: string): value is BadgeType {
