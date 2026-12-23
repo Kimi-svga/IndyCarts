@@ -5,6 +5,7 @@
 import './styles/global.css';
 import './styles/terminal.css';
 import './styles/app.css';
+import './styles/demo.css';
 import './styles/settings.css';
 import './styles/notifications.css';
 
@@ -23,6 +24,7 @@ import { renderMenu } from '@/ui/screens/menu';
 import { renderProfile } from '@/ui/screens/profile';
 import { renderCollection } from '@/ui/screens/collection';
 import { renderDrop } from '@/ui/screens/drop';
+import { renderDropX10Screen } from '@/ui/screens/drop-x10';
 import { renderMarket } from '@/ui/screens/market';
 import { renderPvp } from '@/ui/screens/pvp';
 import { renderBank } from '@/ui/screens/bank';
@@ -98,6 +100,14 @@ credit.className = 'design-credit';
 credit.textContent = 'Design by Expo';
 app.appendChild(credit);
 
+async function refreshMeData(): Promise<void> {
+  try {
+    meData = await apiFetch<MeData>('/api/me');
+  } catch (e) {
+    console.error('[main] failed to refresh /api/me', e);
+  }
+}
+
 // ─── Роуты ───
 
 router.register('menu', (el) => {
@@ -109,6 +119,11 @@ router.register('menu', (el) => {
           username: meData.username,
           balance: meData.balance,
           pvpRating: meData.pvp_rating,
+          cardsCount: meData.cards_count,
+          collectionValue: meData.collection_value,
+          dailyAttempts: meData.daily_attempts,
+          dailyStreak: meData.daily_streak,
+          snowflakes: meData.snowflakes,
           badges: meData.badges ?? [],
           customTitle: meData.custom_title ?? null,
           plusTier: meData.plus_tier,
@@ -128,8 +143,13 @@ router.register('collection', async (el) => {
   updateBottomNav('collection');
 });
 
-router.register('drop', (el) => {
-  renderDrop(el);
+router.register('drop', async (el) => {
+  await renderDrop(el, refreshMeData);
+  updateBottomNav('drop');
+});
+
+router.register('drop-x10', async (el) => {
+  await renderDropX10Screen(el, refreshMeData);
   updateBottomNav('drop');
 });
 

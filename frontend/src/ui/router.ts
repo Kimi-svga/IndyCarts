@@ -8,6 +8,7 @@ export type ScreenName =
   | 'profile'
   | 'collection'
   | 'drop'
+  | 'drop-x10'
   | 'market'
   | 'pvp'
   | 'bank'
