@@ -6,6 +6,7 @@ import './styles/global.css';
 import './styles/terminal.css';
 import './styles/app.css';
 import './styles/demo.css';
+import './styles/racing.css';
 import './styles/settings.css';
 import './styles/notifications.css';
 
@@ -27,6 +28,7 @@ import { renderDrop } from '@/ui/screens/drop';
 import { renderDropX10Screen } from '@/ui/screens/drop-x10';
 import { renderMarket } from '@/ui/screens/market';
 import { renderPvp } from '@/ui/screens/pvp';
+import { renderRacing } from '@/ui/screens/racing';
 import { renderBank } from '@/ui/screens/bank';
 import { renderShop } from '@/ui/screens/shop';
 import { renderRating } from '@/ui/screens/rating';
@@ -156,6 +158,11 @@ router.register('market', async (el) => {
 
 router.register('pvp', async (el) => {
   await renderPvp(el);
+  updateBottomNav(null);
+});
+
+router.register('racing', (el) => {
+  renderRacing(el);
   updateBottomNav(null);
 });
 

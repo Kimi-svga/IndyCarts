@@ -24,6 +24,7 @@ export type ScreenName =
   // Дополнительные разделы
   | 'ref'
   | 'plus'
+  | 'racing'
   // Зимний ивент
   | 'advent'
   | 'winter-shop';
@@ -47,6 +48,7 @@ const SUB_TITLES: Partial<Record<ScreenName, string>> = {
   more: 'Ещё',
   ref: 'Рефералы',
   plus: 'INDY+',
+  racing: 'Бета: Гонки',
   terminal: 'Терминал',
   player: 'Профиль игрока',
 };

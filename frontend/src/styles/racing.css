@@ -1,0 +1,236 @@
+.racing-beta {
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.racing-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.racing-section-label {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.racing-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.racing-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  color: var(--text);
+  text-align: left;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.racing-choice:active {
+  transform: scale(0.98);
+}
+
+.racing-choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.racing-choice-visual {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: #101010;
+  border-radius: 8px;
+}
+
+.racing-choice-visual svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+
+.racing-choice[data-track] .racing-choice-visual svg {
+  height: 104px;
+}
+
+.racing-choice-name {
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.racing-choice-meta {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.racing-start,
+.racing-restart,
+.racing-change {
+  width: 100%;
+  padding: 15px;
+  color: var(--bg);
+  background: var(--accent);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.racing-start:active,
+.racing-restart:active,
+.racing-change:active {
+  transform: scale(0.98);
+  opacity: 0.9;
+}
+
+.racing-hint {
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.racing-game {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.racing-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.racing-hud > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.racing-hud span {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.6px;
+}
+
+.racing-hud b {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.racing-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #0c0c0c;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  touch-action: none;
+}
+
+.racing-canvas:focus {
+  border-color: var(--accent);
+}
+
+.racing-touch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.racing-touch button {
+  min-height: 48px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 22px;
+  touch-action: none;
+  user-select: none;
+}
+
+.racing-touch button:active {
+  color: var(--bg);
+  background: var(--accent);
+}
+
+.racing-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  text-align: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.racing-result-title {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.racing-result-time {
+  font-family: var(--font-head);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.racing-result-sub {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.racing-change {
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 360px) {
+  .racing-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .racing-choice {
+    padding: 7px;
+  }
+
+  .racing-choice-visual svg,
+  .racing-choice[data-track] .racing-choice-visual svg {
+    height: 78px;
+  }
+}
