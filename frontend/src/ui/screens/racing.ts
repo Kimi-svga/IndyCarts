@@ -1,18 +1,27 @@
 import {
   CARS,
   CHECKPOINT_RADIUS,
+  FIXED_TIME_STEP,
+  RACE_LAPS,
   RACING_HEIGHT,
   RACING_WIDTH,
   TRACKS,
+  TRACK_HALF_WIDTH,
+  createBotCar,
+  createBotInput,
   createRaceState,
   formatTime,
   getNextPoint,
+  getRaceProgress,
+  resetToCheckpoint,
   updateRace,
   type CarSpec,
   type RaceInput,
   type RaceState,
   type TrackSpec,
 } from '../racing/logic';
+
+const BOT_COUNT = 3;
 
 export function renderRacing(container: HTMLElement): void {
   const root = document.createElement('div');
@@ -23,15 +32,25 @@ export function renderRacing(container: HTMLElement): void {
       <div class="racing-choice-grid" data-role="cars"></div>
       <div class="racing-section-label">ВЫБЕРИ ТРАССУ</div>
       <div class="racing-choice-grid" data-role="tracks"></div>
+      <label class="racing-difficulty">
+        <span>СЛОЖНОСТЬ БОТОВ</span>
+        <select data-role="difficulty">
+          <option value="0.78">ROOKIE</option>
+          <option value="0.88" selected>PRO</option>
+          <option value="0.96">LEGEND</option>
+        </select>
+      </label>
       <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">Кликни по трассе и управляй WASD или стрелками. На телефоне используй кнопки.</div>
+      <div class="racing-hint">WASD / стрелки — газ и руль, Space — drift, R — сброс с штрафом +3с. На телефоне используй кнопки.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
         <div><span>ВРЕМЯ</span><b data-racing-time>00:00.000</b></div>
+        <div><span>КРУГ</span><b data-racing-lap>1 / 3</b></div>
         <div><span>КП</span><b data-racing-progress>0 / 0</b></div>
         <div><span>СКОРОСТЬ</span><b data-racing-speed>0</b></div>
-        <div><span>РЕКОРД</span><b data-racing-best>—</b></div>
+        <div><span>ПОЗИЦИЯ</span><b data-racing-position>P1</b></div>
+        <div><span>ШТРАФ</span><b data-racing-penalty>—</b></div>
       </div>
       <canvas class="racing-canvas" width="${RACING_WIDTH}" height="${RACING_HEIGHT}" tabindex="0" aria-label="Гоночная трасса"></canvas>
       <div class="racing-touch" aria-label="Touch управление">
@@ -39,7 +58,9 @@ export function renderRacing(container: HTMLElement): void {
         <button type="button" data-control="forward" aria-label="Газ">↑</button>
         <button type="button" data-control="backward" aria-label="Тормоз">↓</button>
         <button type="button" data-control="right" aria-label="Вправо">→</button>
+        <button type="button" data-control="handbrake" aria-label="Drift">DRIFT</button>
       </div>
+      <button class="racing-reset" type="button">RESET · +3S</button>
       <div class="racing-result hidden"></div>
     </div>
   `;
@@ -50,21 +71,28 @@ export function renderRacing(container: HTMLElement): void {
   const canvas = requiredElement<HTMLCanvasElement>(root, '.racing-canvas');
   const result = requiredElement<HTMLElement>(root, '.racing-result');
   const startButton = requiredElement<HTMLButtonElement>(root, '.racing-start');
+  const resetButton = requiredElement<HTMLButtonElement>(root, '.racing-reset');
   const timeElement = requiredElement<HTMLElement>(root, '[data-racing-time]');
+  const lapElement = requiredElement<HTMLElement>(root, '[data-racing-lap]');
   const progressElement = requiredElement<HTMLElement>(root, '[data-racing-progress]');
   const speedElement = requiredElement<HTMLElement>(root, '[data-racing-speed]');
-  const bestElement = requiredElement<HTMLElement>(root, '[data-racing-best]');
+  const positionElement = requiredElement<HTMLElement>(root, '[data-racing-position]');
+  const penaltyElement = requiredElement<HTMLElement>(root, '[data-racing-penalty]');
+  const difficultySelect = requiredElement<HTMLSelectElement>(root, '[data-role="difficulty"]');
   const context = canvas.getContext('2d');
 
   if (!context) return;
 
   let selectedCar: CarSpec = CARS[0];
   let selectedTrack: TrackSpec = TRACKS[0];
+  let difficulty = Number(difficultySelect.value);
   let race: RaceState | null = null;
+  let bots: RaceState[] = [];
+  let botFinishTimes = new Map<string, number>();
   let running = false;
   let animationFrame = 0;
   let lastFrame = 0;
-  let startedAt = 0;
+  let accumulator = 0;
   let elapsed = 0;
   let bestKey = '';
   const input = {
@@ -72,6 +100,7 @@ export function renderRacing(container: HTMLElement): void {
     backward: false,
     left: false,
     right: false,
+    handbrake: false,
   };
 
   const carChoices = root.querySelector<HTMLElement>('[data-role="cars"]');
@@ -98,7 +127,7 @@ export function renderRacing(container: HTMLElement): void {
     button.innerHTML = `
       <span class="racing-choice-visual">${trackSvg(track)}</span>
       <span class="racing-choice-name">${track.name}</span>
-      <span class="racing-choice-meta">${track.points.length - 1} КП</span>
+      <span class="racing-choice-meta">${track.points.length - 1} КП · ${RACE_LAPS} КРУГА</span>
     `;
     trackChoices?.appendChild(button);
   }
@@ -131,6 +160,9 @@ export function renderRacing(container: HTMLElement): void {
 
   carChoices?.addEventListener('click', (event) => selectChoice(event, 'data-car'));
   trackChoices?.addEventListener('click', (event) => selectChoice(event, 'data-track'));
+  difficultySelect.addEventListener('change', () => {
+    difficulty = Number(difficultySelect.value);
+  });
   updateChoices();
 
   const resetInput = () => {
@@ -138,6 +170,7 @@ export function renderRacing(container: HTMLElement): void {
     input.backward = false;
     input.left = false;
     input.right = false;
+    input.handbrake = false;
   };
 
   const stopAnimation = () => {
@@ -150,23 +183,57 @@ export function renderRacing(container: HTMLElement): void {
     stopAnimation();
     resetInput();
     race = null;
+    bots = [];
+    botFinishTimes.clear();
     game.classList.add('hidden');
     result.classList.add('hidden');
     setup.classList.remove('hidden');
   };
 
+  const getBotSkill = (index: number): number => {
+    const multipliers = [0.9, 1, 1.08];
+    return Math.min(0.99, Math.max(0.65, difficulty * (multipliers[index] ?? 1)));
+  };
+
+  const createBots = (): RaceState[] => Array.from(
+    { length: BOT_COUNT },
+    (_, index) => createRaceState(createBotCar(index), selectedTrack, RACE_LAPS, index + 1),
+  );
+
+  const recordBotFinishes = () => {
+    for (const bot of bots) {
+      if (bot.finished && !botFinishTimes.has(bot.car.id)) {
+        botFinishTimes.set(bot.car.id, elapsed + bot.penaltySeconds);
+      }
+    }
+  };
+
+  const getPosition = (): number => {
+    if (!race) return 1;
+    const playerProgress = getRaceProgress(race);
+    return 1 + bots.filter((bot) => (
+      bot.finished || getRaceProgress(bot) > playerProgress
+    )).length;
+  };
+
   const finishRace = () => {
+    if (!race) return;
     running = false;
     stopAnimation();
+    const finalTime = elapsed + race.penaltySeconds;
+    const position = 1 + bots.filter((bot) => {
+      const botTime = botFinishTimes.get(bot.car.id);
+      return botTime !== undefined && botTime <= finalTime;
+    }).length;
     const previousBest = readBest(bestKey);
-    const isRecord = previousBest === null || elapsed < previousBest;
-    const best = isRecord ? elapsed : previousBest;
+    const isRecord = previousBest === null || finalTime < previousBest;
+    const best = isRecord ? finalTime : previousBest;
     if (best !== null) writeBest(bestKey, best);
-    bestElement.textContent = best === null ? '—' : formatTime(best);
     result.innerHTML = `
-      <div class="racing-result-title">ФИНИШ</div>
-      <div class="racing-result-time">${formatTime(elapsed)}</div>
-      <div class="racing-result-sub">${isRecord ? 'Новый рекорд!' : `Рекорд: ${formatTime(best ?? elapsed)}`}</div>
+      <div class="racing-result-title">ФИНИШ · P${position}</div>
+      <div class="racing-result-time">${formatTime(finalTime)}</div>
+      <div class="racing-result-sub">${isRecord ? 'Новый рекорд!' : `Рекорд: ${formatTime(best ?? finalTime)}`}</div>
+      <div class="racing-result-sub">Штрафы: ${race.penalties} · +${race.penaltySeconds}с</div>
       <button type="button" class="racing-restart">ЕЩЁ РАЗ</button>
       <button type="button" class="racing-change">СМЕНИТЬ БОЛИД ИЛИ ТРАССУ</button>
     `;
@@ -178,28 +245,48 @@ export function renderRacing(container: HTMLElement): void {
   const updateHud = () => {
     if (!race) return;
     const total = race.track.points.length - 1;
-    timeElement.textContent = formatTime(elapsed);
+    timeElement.textContent = formatTime(elapsed + race.penaltySeconds);
+    lapElement.textContent = `${race.lap} / ${race.totalLaps}`;
     progressElement.textContent = `${Math.min(race.nextPoint - 1, total)} / ${total}`;
-    speedElement.textContent = String(Math.round(Math.abs(race.speed)));
+    speedElement.textContent = String(Math.round(race.speed));
+    positionElement.textContent = `P${getPosition()}`;
+    penaltyElement.textContent = race.penalties > 0
+      ? `+${race.penaltySeconds}s · ${race.penalties}`
+      : race.onTrack ? '—' : 'OFF TRACK';
   };
 
   const frame = (now: number) => {
     if (!root.isConnected) {
+      running = false;
       animationFrame = 0;
       return;
     }
 
-    const delta = lastFrame ? (now - lastFrame) / 1000 : 0;
+    const frameDelta = lastFrame ? Math.min((now - lastFrame) / 1000, 0.25) : 0;
     lastFrame = now;
+    accumulator += frameDelta;
 
-    if (running && race) {
-      race = updateRace(race, input, delta);
-      elapsed = (now - startedAt) / 1000;
-      updateHud();
-      if (race.finished) finishRace();
+    while (running && race && accumulator >= FIXED_TIME_STEP) {
+      elapsed += FIXED_TIME_STEP;
+      race = updateRace(race, input, FIXED_TIME_STEP);
+      bots = bots.map((bot, index) => updateRace(
+        bot,
+        createBotInput(bot, getBotSkill(index)),
+        FIXED_TIME_STEP,
+      ));
+      recordBotFinishes();
+      accumulator -= FIXED_TIME_STEP;
+
+      if (race.finished) {
+        finishRace();
+        break;
+      }
     }
 
-    if (race) drawRace(context, race);
+    if (race) {
+      updateHud();
+      drawRace(context, race, bots);
+    }
     if (running) {
       animationFrame = requestAnimationFrame(frame);
     } else {
@@ -211,16 +298,19 @@ export function renderRacing(container: HTMLElement): void {
     if (running) return;
     stopAnimation();
     resetInput();
-    race = createRaceState(selectedCar, selectedTrack);
+    race = createRaceState(selectedCar, selectedTrack, RACE_LAPS, 0);
+    bots = createBots();
+    botFinishTimes.clear();
     elapsed = 0;
-    startedAt = performance.now();
+    accumulator = 0;
     lastFrame = 0;
     bestKey = `visual-merge:racing:best:${selectedTrack.id}:${selectedCar.id}`;
-    const best = readBest(bestKey);
-    bestElement.textContent = best === null ? '—' : formatTime(best);
     timeElement.textContent = formatTime(0);
+    lapElement.textContent = `1 / ${RACE_LAPS}`;
     progressElement.textContent = `0 / ${selectedTrack.points.length - 1}`;
     speedElement.textContent = '0';
+    positionElement.textContent = 'P1';
+    penaltyElement.textContent = '—';
     result.classList.add('hidden');
     setup.classList.add('hidden');
     game.classList.remove('hidden');
@@ -229,7 +319,14 @@ export function renderRacing(container: HTMLElement): void {
     animationFrame = requestAnimationFrame(frame);
   }
 
+  const resetPlayer = () => {
+    if (!race || !running) return;
+    race = resetToCheckpoint(race);
+    updateHud();
+  };
+
   startButton.addEventListener('click', startRace);
+  resetButton.addEventListener('click', resetPlayer);
 
   const keyMap: Record<string, keyof RaceInput> = {
     ArrowUp: 'forward',
@@ -240,9 +337,15 @@ export function renderRacing(container: HTMLElement): void {
     KeyA: 'left',
     ArrowRight: 'right',
     KeyD: 'right',
+    Space: 'handbrake',
   };
 
   canvas.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyR' && !event.repeat) {
+      event.preventDefault();
+      resetPlayer();
+      return;
+    }
     const control = keyMap[event.code];
     if (!control) return;
     event.preventDefault();
@@ -261,7 +364,8 @@ export function renderRacing(container: HTMLElement): void {
 
   root.querySelectorAll<HTMLButtonElement>('[data-control]').forEach((button) => {
     const control = button.dataset.control;
-    if (control !== 'forward' && control !== 'backward' && control !== 'left' && control !== 'right') return;
+    if (control !== 'forward' && control !== 'backward' && control !== 'left'
+      && control !== 'right' && control !== 'handbrake') return;
 
     const release = () => {
       input[control] = false;
@@ -306,16 +410,29 @@ function trackSvg(track: TrackSpec): string {
   `;
 }
 
-function drawRace(context: CanvasRenderingContext2D, race: RaceState): void {
+function drawRace(
+  context: CanvasRenderingContext2D,
+  player: RaceState,
+  bots: readonly RaceState[],
+): void {
   context.clearRect(0, 0, RACING_WIDTH, RACING_HEIGHT);
   context.fillStyle = '#0c0c0c';
   context.fillRect(0, 0, RACING_WIDTH, RACING_HEIGHT);
-  drawTrack(context, race);
-  drawCar(context, race);
+  drawTrack(context, player);
+  for (const bot of bots) drawCar(context, bot);
+  drawCar(context, player);
+
+  if (!player.onTrack) {
+    context.fillStyle = 'rgba(239, 68, 68, 0.85)';
+    context.font = 'bold 20px sans-serif';
+    context.textAlign = 'center';
+    context.fillText('OFF TRACK', RACING_WIDTH / 2, 34);
+  }
 }
 
 function drawTrack(context: CanvasRenderingContext2D, race: RaceState): void {
   const points = race.track.points;
+  const roadWidth = TRACK_HALF_WIDTH * 2;
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.beginPath();
@@ -324,10 +441,10 @@ function drawTrack(context: CanvasRenderingContext2D, race: RaceState): void {
     else context.lineTo(point.x, point.y);
   });
   context.strokeStyle = '#292929';
-  context.lineWidth = 82;
+  context.lineWidth = roadWidth + 16;
   context.stroke();
   context.strokeStyle = '#171717';
-  context.lineWidth = 62;
+  context.lineWidth = roadWidth;
   context.stroke();
   context.strokeStyle = '#555';
   context.lineWidth = 2;
@@ -350,11 +467,21 @@ function drawTrack(context: CanvasRenderingContext2D, race: RaceState): void {
     }
   });
 
-  const next = getNextPoint(race);
-  if (next) {
+  const start = points[0];
+  const next = points[1] ?? start;
+  const angle = Math.atan2(next.y - start.y, next.x - start.x);
+  context.save();
+  context.translate(start.x, start.y);
+  context.rotate(angle);
+  context.fillStyle = '#fafafa';
+  context.fillRect(-4, -roadWidth / 2, 8, roadWidth);
+  context.restore();
+
+  const nextPoint = getNextPoint(race);
+  if (nextPoint) {
     context.beginPath();
     context.moveTo(race.x, race.y);
-    context.lineTo(next.x, next.y);
+    context.lineTo(nextPoint.x, nextPoint.y);
     context.strokeStyle = 'rgba(250, 250, 250, 0.18)';
     context.lineWidth = 2;
     context.setLineDash([8, 12]);
@@ -379,7 +506,7 @@ function drawCar(context: CanvasRenderingContext2D, race: RaceState): void {
   context.fillStyle = race.car.accent;
   context.fillRect(2, -8, 15, 16);
   context.fillStyle = '#fff';
-  context.font = 'bold 11px sans-serif';
+  context.font = 'bold 10px sans-serif';
   context.textAlign = 'center';
   context.fillText(race.car.name, -9, 4);
   context.restore();

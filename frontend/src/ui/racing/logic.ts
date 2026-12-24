@@ -10,7 +10,11 @@ export interface CarSpec {
   readonly accent: string;
   readonly maxSpeed: number;
   readonly acceleration: number;
+  readonly brakeForce: number;
   readonly turnRate: number;
+  readonly drag: number;
+  readonly downforce: number;
+  readonly grip: number;
 }
 
 export interface TrackSpec {
@@ -24,6 +28,7 @@ export interface RaceInput {
   readonly backward: boolean;
   readonly left: boolean;
   readonly right: boolean;
+  readonly handbrake: boolean;
 }
 
 export interface RaceState {
@@ -32,14 +37,34 @@ export interface RaceState {
   readonly x: number;
   readonly y: number;
   readonly angle: number;
+  readonly vx: number;
+  readonly vy: number;
   readonly speed: number;
   readonly nextPoint: number;
+  readonly lap: number;
+  readonly totalLaps: number;
   readonly finished: boolean;
+  readonly onTrack: boolean;
+  readonly offTrackTime: number;
+  readonly penaltySeconds: number;
+  readonly penalties: number;
+}
+
+export interface TrackProjection {
+  readonly x: number;
+  readonly y: number;
+  readonly distance: number;
+  readonly segment: number;
 }
 
 export const RACING_WIDTH = 960;
 export const RACING_HEIGHT = 540;
 export const CHECKPOINT_RADIUS = 58;
+export const TRACK_HALF_WIDTH = 36;
+export const TRACK_HARD_LIMIT = 82;
+export const FIXED_TIME_STEP = 1 / 60;
+export const RACE_LAPS = 3;
+export const RESET_PENALTY_SECONDS = 3;
 
 export const CARS: readonly CarSpec[] = [
   {
@@ -47,9 +72,13 @@ export const CARS: readonly CarSpec[] = [
     name: 'NOVA',
     color: '#ef4444',
     accent: '#ffb4a8',
-    maxSpeed: 310,
-    acceleration: 230,
-    turnRate: 2.4,
+    maxSpeed: 330,
+    acceleration: 260,
+    brakeForce: 430,
+    turnRate: 2.35,
+    drag: 0.00075,
+    downforce: 0.000018,
+    grip: 5.8,
   },
   {
     id: 'vector',
@@ -57,8 +86,12 @@ export const CARS: readonly CarSpec[] = [
     color: '#3b82f6',
     accent: '#bfdbfe',
     maxSpeed: 350,
-    acceleration: 190,
-    turnRate: 2,
+    acceleration: 250,
+    brakeForce: 400,
+    turnRate: 2.05,
+    drag: 0.00065,
+    downforce: 0.000024,
+    grip: 6.4,
   },
 ];
 
@@ -93,18 +126,53 @@ export const TRACKS: readonly TrackSpec[] = [
   },
 ];
 
-export function createRaceState(car: CarSpec, track: TrackSpec): RaceState {
+export function createRaceState(
+  car: CarSpec,
+  track: TrackSpec,
+  totalLaps = RACE_LAPS,
+  gridSlot = 0,
+): RaceState {
   const start = track.points[0];
   const next = track.points[1] ?? start;
+  const angle = Math.atan2(next.y - start.y, next.x - start.x);
+  const forwardX = Math.cos(angle);
+  const forwardY = Math.sin(angle);
+  const sideX = -forwardY;
+  const sideY = forwardX;
+  const row = Math.floor(gridSlot / 2);
+  const side = gridSlot === 0 ? 0 : (gridSlot % 2 === 0 ? 1 : -1) * (24 + row * 8);
+  const behind = gridSlot === 0 ? 0 : 18 + row * 38;
+
   return {
     car,
     track,
-    x: start.x,
-    y: start.y,
-    angle: Math.atan2(next.y - start.y, next.x - start.x),
+    x: start.x + sideX * side - forwardX * behind,
+    y: start.y + sideY * side - forwardY * behind,
+    angle,
+    vx: 0,
+    vy: 0,
     speed: 0,
     nextPoint: 1,
+    lap: 1,
+    totalLaps: Math.max(1, Math.floor(totalLaps)),
     finished: track.points.length < 2,
+    onTrack: true,
+    offTrackTime: 0,
+    penaltySeconds: 0,
+    penalties: 0,
+  };
+}
+
+export function createBotCar(index: number): CarSpec {
+  const base = CARS[index % CARS.length];
+  const colors = ['#f97316', '#8b5cf6', '#22c55e'];
+  return {
+    ...base,
+    id: `bot-${index + 1}`,
+    name: `BOT ${index + 1}`,
+    color: colors[index % colors.length],
+    accent: '#fafafa',
+    maxSpeed: base.maxSpeed * (0.94 + index * 0.025),
   };
 }
 
@@ -116,38 +184,191 @@ export function updateRace(
   if (state.finished) return state;
 
   const dt = clamp(deltaSeconds, 0, 0.05);
-  const direction = Number(input.forward) - Number(input.backward);
-  let speed = state.speed + direction * state.car.acceleration * dt;
+  const cosine = Math.cos(state.angle);
+  const sine = Math.sin(state.angle);
+  const forwardSpeed = state.vx * cosine + state.vy * sine;
+  const lateralSpeed = -state.vx * sine + state.vy * cosine;
+  const speed = Math.hypot(state.vx, state.vy);
+  const downforce = state.car.downforce * speed * speed;
 
-  if (direction === 0) {
-    speed *= Math.pow(0.94, dt * 60);
+  let engine = 0;
+  if (input.forward) {
+    engine = state.car.acceleration
+      * (1 - 0.55 * clamp(forwardSpeed / state.car.maxSpeed, 0, 1));
+  }
+  if (input.backward) {
+    engine -= forwardSpeed > 10
+      ? state.car.brakeForce
+      : state.car.acceleration * 0.55;
   }
 
-  speed = clamp(speed, -state.car.maxSpeed * 0.35, state.car.maxSpeed);
+  const drag = state.car.drag * forwardSpeed * Math.abs(forwardSpeed);
+  const rollingResistance = forwardSpeed * 0.18;
+  let nextForward = forwardSpeed + (engine - drag - rollingResistance) * dt;
+  nextForward = clamp(nextForward, -state.car.maxSpeed * 0.35, state.car.maxSpeed);
 
-  const steering = Number(input.left) - Number(input.right);
-  const speedFactor = Math.min(1, Math.abs(speed) / 80);
-  const angle = state.angle
-    + steering * state.car.turnRate * dt * speedFactor * (speed < 0 ? -1 : 1);
+  const steering = Number(input.right) - Number(input.left);
+  const speedFactor = clamp(Math.abs(forwardSpeed) / 60, 0, 1);
+  const handbrakeSteer = input.handbrake ? 1.35 : 1;
+  const aeroStability = 1 + Math.min(downforce, 3) * 0.025;
+  const angle = state.angle + steering * state.car.turnRate * dt
+    * speedFactor * handbrakeSteer * aeroStability * (forwardSpeed < 0 ? -1 : 1);
+
+  const grip = state.car.grip
+    * (1 + Math.min(downforce, 4) * 0.35)
+    * (input.handbrake ? 0.16 : 1);
+  const nextLateral = lateralSpeed * Math.exp(-grip * dt);
+  const nextCosine = Math.cos(angle);
+  const nextSine = Math.sin(angle);
+  let vx = nextCosine * nextForward - nextSine * nextLateral;
+  let vy = nextSine * nextForward + nextCosine * nextLateral;
+  let x = state.x + vx * dt;
+  let y = state.y + vy * dt;
+  let angleAfterCollision = angle;
+  let offTrackTime = state.offTrackTime;
+  let penaltySeconds = state.penaltySeconds;
+  let penalties = state.penalties;
+
+  const projection = projectToTrack({ x, y }, state.track.points);
+  const onTrack = projection.distance <= TRACK_HALF_WIDTH;
+
+  if (!onTrack) {
+    offTrackTime += dt;
+    const offroadDrag = Math.exp(-2.8 * dt);
+    vx *= offroadDrag;
+    vy *= offroadDrag;
+  } else {
+    offTrackTime = Math.max(0, offTrackTime - dt * 2);
+  }
+
+  if (projection.distance > TRACK_HARD_LIMIT || offTrackTime > 2.5) {
+    const reset = resetToCheckpoint({
+      ...state,
+      x,
+      y,
+      angle,
+      vx,
+      vy,
+      speed: Math.hypot(vx, vy),
+      onTrack,
+      offTrackTime,
+      penaltySeconds,
+      penalties,
+    });
+    x = reset.x;
+    y = reset.y;
+    angleAfterCollision = reset.angle;
+    vx = reset.vx;
+    vy = reset.vy;
+    offTrackTime = reset.offTrackTime;
+    penaltySeconds = reset.penaltySeconds;
+    penalties = reset.penalties;
+  }
 
   const next: RaceState = {
     ...state,
-    x: clamp(state.x + Math.cos(angle) * speed * dt, 24, RACING_WIDTH - 24),
-    y: clamp(state.y + Math.sin(angle) * speed * dt, 24, RACING_HEIGHT - 24),
-    angle,
-    speed,
+    x,
+    y,
+    angle: angleAfterCollision,
+    vx,
+    vy,
+    speed: Math.hypot(vx, vy),
+    onTrack: projection.distance <= TRACK_HALF_WIDTH || penalties > state.penalties,
+    offTrackTime,
+    penaltySeconds,
+    penalties,
   };
 
-  const nextPoint = advanceCheckpoints(next);
+  return advanceProgress(next);
+}
+
+export function resetToCheckpoint(state: RaceState): RaceState {
+  if (state.finished) return state;
+  const points = state.track.points;
+  const lastIndex = Math.max(0, Math.min(state.nextPoint - 1, points.length - 1));
+  const base = points[lastIndex] ?? points[0];
+  const target = points[state.nextPoint] ?? points[1] ?? base;
   return {
-    ...next,
-    nextPoint,
-    finished: nextPoint >= state.track.points.length,
+    ...state,
+    x: base.x,
+    y: base.y,
+    angle: Math.atan2(target.y - base.y, target.x - base.x),
+    vx: 0,
+    vy: 0,
+    speed: 0,
+    onTrack: true,
+    offTrackTime: 0,
+    penaltySeconds: state.penaltySeconds + RESET_PENALTY_SECONDS,
+    penalties: state.penalties + 1,
   };
+}
+
+export function createBotInput(state: RaceState, skill = 0.88): RaceInput {
+  const target = getNextPoint(state) ?? state.track.points[0];
+  const desiredAngle = Math.atan2(target.y - state.y, target.x - state.x);
+  const difference = normalizeAngle(desiredAngle - state.angle);
+  const input = {
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+    handbrake: false,
+  };
+
+  if (difference > 0.06) input.right = true;
+  if (difference < -0.06) input.left = true;
+
+  const cosine = Math.cos(state.angle);
+  const sine = Math.sin(state.angle);
+  const forwardSpeed = state.vx * cosine + state.vy * sine;
+  const turnPenalty = clamp(Math.abs(difference) / 1.2, 0, 1);
+  const targetSpeed = state.car.maxSpeed * skill * (1 - turnPenalty * 0.58);
+
+  if (forwardSpeed < targetSpeed) input.forward = true;
+  if (forwardSpeed > targetSpeed * 1.12) input.backward = true;
+  if (Math.abs(difference) > 1 && Math.abs(forwardSpeed) > 140) {
+    input.handbrake = true;
+  }
+  if (!state.onTrack) {
+    input.forward = false;
+    input.handbrake = false;
+  }
+
+  return input;
 }
 
 export function getNextPoint(state: RaceState): Point | null {
   return state.track.points[state.nextPoint] ?? null;
+}
+
+export function getRaceProgress(state: RaceState): number {
+  return (state.lap - 1) * state.track.points.length + state.nextPoint;
+}
+
+export function projectToTrack(point: Point, points: readonly Point[]): TrackProjection {
+  let best: TrackProjection = {
+    x: point.x,
+    y: point.y,
+    distance: Number.POSITIVE_INFINITY,
+    segment: 0,
+  };
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0
+      ? 0
+      : clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared, 0, 1);
+    const x = start.x + dx * t;
+    const y = start.y + dy * t;
+    const distance = Math.hypot(point.x - x, point.y - y);
+    if (distance < best.distance) best = { x, y, distance, segment: index };
+  }
+
+  return best;
 }
 
 export function formatTime(seconds: number): string {
@@ -158,17 +379,34 @@ export function formatTime(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
 }
 
-function advanceCheckpoints(state: RaceState): number {
+function advanceProgress(state: RaceState): RaceState {
   let nextPoint = state.nextPoint;
+  let lap = state.lap;
+  let finished = state.finished;
+  let guard = 0;
 
-  while (nextPoint < state.track.points.length) {
+  while (nextPoint < state.track.points.length && guard < state.track.points.length * 2) {
     const target = state.track.points[nextPoint];
     const distance = Math.hypot(state.x - target.x, state.y - target.y);
     if (distance > CHECKPOINT_RADIUS) break;
     nextPoint += 1;
+    guard += 1;
+
+    if (nextPoint >= state.track.points.length) {
+      if (lap < state.totalLaps) {
+        lap += 1;
+        nextPoint = 1;
+      } else {
+        finished = true;
+      }
+    }
   }
 
-  return nextPoint;
+  return { ...state, nextPoint, lap, finished };
+}
+
+function normalizeAngle(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
 function clamp(value: number, min: number, max: number): number {
