@@ -79,6 +79,28 @@
   font-size: 9px;
 }
 
+.racing-difficulty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.racing-difficulty select {
+  min-width: 130px;
+  padding: 9px 10px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
 .racing-start,
 .racing-restart,
 .racing-change {
@@ -116,7 +138,7 @@
 
 .racing-hud {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -164,7 +186,7 @@
 
 .racing-touch {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -183,6 +205,29 @@
 .racing-touch button:active {
   color: var(--bg);
   background: var(--accent);
+}
+
+.racing-touch button[data-control="handbrake"] {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.racing-reset {
+  width: 100%;
+  padding: 10px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.racing-reset:active {
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 .racing-result {

@@ -30,7 +30,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 - **Indy+:** subscription bonuses, a daily case, and exclusive rewards.
 - **Economy and progression:** daily rewards, quests, referrals, achievements, and the premium shop.
 - **Support and moderation:** tickets, roles, warnings, mutes, and bans.
-- **Mini app:** collection, market, PvP, winter shop, animated drop ×10, and beta single-player racing time trial.
+- **Mini app:** collection, market, PvP, winter shop, animated drop ×10, and beta arcade racing with AI bots, laps, and track penalties.
 
 ## Tech stack
 
