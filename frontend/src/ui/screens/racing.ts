@@ -1,17 +1,14 @@
 import {
   CARS,
-  CHECKPOINT_RADIUS,
   FIXED_TIME_STEP,
   RACE_LAPS,
   RACING_HEIGHT,
   RACING_WIDTH,
   TRACKS,
-  TRACK_HALF_WIDTH,
   createBotCar,
   createBotInput,
   createRaceState,
   formatTime,
-  getNextPoint,
   getRaceProgress,
   resetToCheckpoint,
   updateRace,
@@ -20,6 +17,7 @@ import {
   type RaceState,
   type TrackSpec,
 } from '../racing/logic';
+import type { RacingScene as RacingSceneType } from '../racing/scene';
 
 const BOT_COUNT = 3;
 
@@ -41,7 +39,7 @@ export function renderRacing(container: HTMLElement): void {
         </select>
       </label>
       <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">WASD / стрелки — газ и руль, Space — drift, R — сброс с штрафом +3с. На телефоне используй кнопки.</div>
+      <div class="racing-hint">2.5D beta. WASD / gamepad / touch. Space — drift, R — сброс с штрафом +3с.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
@@ -79,9 +77,9 @@ export function renderRacing(container: HTMLElement): void {
   const positionElement = requiredElement<HTMLElement>(root, '[data-racing-position]');
   const penaltyElement = requiredElement<HTMLElement>(root, '[data-racing-penalty]');
   const difficultySelect = requiredElement<HTMLSelectElement>(root, '[data-role="difficulty"]');
-  const context = canvas.getContext('2d');
-
-  if (!context) return;
+  let scene: RacingSceneType | null = null;
+  let starting = false;
+  let startRequest = 0;
 
   let selectedCar: CarSpec = CARS[0];
   let selectedTrack: TrackSpec = TRACKS[0];
@@ -179,8 +177,12 @@ export function renderRacing(container: HTMLElement): void {
   };
 
   const showSetup = () => {
+    startRequest += 1;
+    starting = false;
     running = false;
     stopAnimation();
+    scene?.dispose();
+    scene = null;
     resetInput();
     race = null;
     bots = [];
@@ -255,9 +257,27 @@ export function renderRacing(container: HTMLElement): void {
       : race.onTrack ? '—' : 'OFF TRACK';
   };
 
+  const getControls = (): RaceInput => {
+    const controls = { ...input };
+    const gamepad = Array.from(navigator.getGamepads?.() ?? [])
+      .find((item) => item?.connected);
+    if (!gamepad) return controls;
+
+    const steer = gamepad.axes[0] ?? 0;
+    const throttle = gamepad.axes[1] ?? 0;
+    controls.forward ||= gamepad.buttons[7]?.pressed === true || throttle < -0.25;
+    controls.backward ||= gamepad.buttons[6]?.pressed === true || throttle > 0.25;
+    controls.left ||= steer < -0.2;
+    controls.right ||= steer > 0.2;
+    controls.handbrake ||= gamepad.buttons[0]?.pressed === true;
+    return controls;
+  };
+
   const frame = (now: number) => {
     if (!root.isConnected) {
       running = false;
+      scene?.dispose();
+      scene = null;
       animationFrame = 0;
       return;
     }
@@ -268,7 +288,7 @@ export function renderRacing(container: HTMLElement): void {
 
     while (running && race && accumulator >= FIXED_TIME_STEP) {
       elapsed += FIXED_TIME_STEP;
-      race = updateRace(race, input, FIXED_TIME_STEP);
+      race = updateRace(race, getControls(), FIXED_TIME_STEP);
       bots = bots.map((bot, index) => updateRace(
         bot,
         createBotInput(bot, getBotSkill(index)),
@@ -285,7 +305,7 @@ export function renderRacing(container: HTMLElement): void {
 
     if (race) {
       updateHud();
-      drawRace(context, race, bots);
+      scene?.render(race, bots);
     }
     if (running) {
       animationFrame = requestAnimationFrame(frame);
@@ -294,10 +314,14 @@ export function renderRacing(container: HTMLElement): void {
     }
   };
 
-  function startRace(): void {
-    if (running) return;
+  async function startRace(): Promise<void> {
+    if (running || starting) return;
+    const request = ++startRequest;
+    starting = true;
     stopAnimation();
     resetInput();
+    scene?.dispose();
+    scene = null;
     race = createRaceState(selectedCar, selectedTrack, RACE_LAPS, 0);
     bots = createBots();
     botFinishTimes.clear();
@@ -314,6 +338,20 @@ export function renderRacing(container: HTMLElement): void {
     result.classList.add('hidden');
     setup.classList.add('hidden');
     game.classList.remove('hidden');
+
+    try {
+      const { RacingScene } = await import('../racing/scene');
+      if (request !== startRequest || !root.isConnected) return;
+      scene = new RacingScene(canvas);
+      scene.setTrack(selectedTrack);
+    } catch (error) {
+      console.error('[racing] WebGL scene could not be initialized', error);
+      scene = null;
+    } finally {
+      if (request === startRequest) starting = false;
+    }
+
+    if (request !== startRequest || !root.isConnected) return;
     running = true;
     canvas.focus();
     animationFrame = requestAnimationFrame(frame);
@@ -408,108 +446,6 @@ function trackSvg(track: TrackSpec): string {
       <polyline points="${points}" fill="none" stroke="#777" stroke-width="3" stroke-dasharray="14 18" stroke-linejoin="round" stroke-linecap="round" />
     </svg>
   `;
-}
-
-function drawRace(
-  context: CanvasRenderingContext2D,
-  player: RaceState,
-  bots: readonly RaceState[],
-): void {
-  context.clearRect(0, 0, RACING_WIDTH, RACING_HEIGHT);
-  context.fillStyle = '#0c0c0c';
-  context.fillRect(0, 0, RACING_WIDTH, RACING_HEIGHT);
-  drawTrack(context, player);
-  for (const bot of bots) drawCar(context, bot);
-  drawCar(context, player);
-
-  if (!player.onTrack) {
-    context.fillStyle = 'rgba(239, 68, 68, 0.85)';
-    context.font = 'bold 20px sans-serif';
-    context.textAlign = 'center';
-    context.fillText('OFF TRACK', RACING_WIDTH / 2, 34);
-  }
-}
-
-function drawTrack(context: CanvasRenderingContext2D, race: RaceState): void {
-  const points = race.track.points;
-  const roadWidth = TRACK_HALF_WIDTH * 2;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.beginPath();
-  points.forEach((point, index) => {
-    if (index === 0) context.moveTo(point.x, point.y);
-    else context.lineTo(point.x, point.y);
-  });
-  context.strokeStyle = '#292929';
-  context.lineWidth = roadWidth + 16;
-  context.stroke();
-  context.strokeStyle = '#171717';
-  context.lineWidth = roadWidth;
-  context.stroke();
-  context.strokeStyle = '#555';
-  context.lineWidth = 2;
-  context.setLineDash([14, 18]);
-  context.stroke();
-  context.setLineDash([]);
-
-  points.forEach((point, index) => {
-    const isNext = index === race.nextPoint;
-    context.beginPath();
-    context.arc(point.x, point.y, isNext ? 17 : 9, 0, Math.PI * 2);
-    context.fillStyle = isNext ? '#fafafa' : '#666';
-    context.fill();
-    if (isNext) {
-      context.beginPath();
-      context.arc(point.x, point.y, CHECKPOINT_RADIUS, 0, Math.PI * 2);
-      context.strokeStyle = '#fafafa';
-      context.lineWidth = 2;
-      context.stroke();
-    }
-  });
-
-  const start = points[0];
-  const next = points[1] ?? start;
-  const angle = Math.atan2(next.y - start.y, next.x - start.x);
-  context.save();
-  context.translate(start.x, start.y);
-  context.rotate(angle);
-  context.fillStyle = '#fafafa';
-  context.fillRect(-4, -roadWidth / 2, 8, roadWidth);
-  context.restore();
-
-  const nextPoint = getNextPoint(race);
-  if (nextPoint) {
-    context.beginPath();
-    context.moveTo(race.x, race.y);
-    context.lineTo(nextPoint.x, nextPoint.y);
-    context.strokeStyle = 'rgba(250, 250, 250, 0.18)';
-    context.lineWidth = 2;
-    context.setLineDash([8, 12]);
-    context.stroke();
-    context.setLineDash([]);
-  }
-}
-
-function drawCar(context: CanvasRenderingContext2D, race: RaceState): void {
-  context.save();
-  context.translate(race.x, race.y);
-  context.rotate(race.angle);
-  context.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  context.fillRect(-25, -13, 54, 32);
-  context.fillStyle = '#111';
-  context.fillRect(-25, -17, 12, 7);
-  context.fillRect(-25, 10, 12, 7);
-  context.fillRect(14, -17, 12, 7);
-  context.fillRect(14, 10, 12, 7);
-  context.fillStyle = race.car.color;
-  context.fillRect(-24, -12, 48, 24);
-  context.fillStyle = race.car.accent;
-  context.fillRect(2, -8, 15, 16);
-  context.fillStyle = '#fff';
-  context.font = 'bold 10px sans-serif';
-  context.textAlign = 'center';
-  context.fillText(race.car.name, -9, 4);
-  context.restore();
 }
 
 function readBest(key: string): number | null {
