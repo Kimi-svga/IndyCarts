@@ -1,14 +1,20 @@
 """plus API routes."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from backend.core.config import settings
 from backend.db.models import Card, Subscription, SubscriptionPayment, User, UserCard
 from backend.db.session import AsyncSessionLocal
 from backend.api.common import get_current_user
+from backend.services.plus import calculate_plus_expiration, get_plus_plan
 
 router = APIRouter(prefix="/api", tags=["api"])
+
+
+class PlusBuyCoinsRequest(BaseModel):
+    annual: bool = False
 
 
 @router.get("/plus/info")
@@ -45,13 +51,20 @@ async def plus_info(user: User = Depends(get_current_user)):
             "price_coins": settings.PLUS_PRICE_COINS,
             "price_stars": settings.PLUS_PRICE_STARS,
             "duration_days": settings.PLUS_DURATION_DAYS,
+            "annual_price_coins": settings.PLUS_ANNUAL_PRICE_COINS,
+            "annual_price_stars": settings.PLUS_ANNUAL_PRICE_STARS,
+            "annual_duration_days": settings.PLUS_ANNUAL_DURATION_DAYS,
+            "annual_discount_percent": settings.PLUS_ANNUAL_DISCOUNT_PERCENT,
             "daily_case_available": is_active and not daily_case_claimed,
             "daily_case_claimed": daily_case_claimed,
         }
 
 
 @router.post("/plus/buy-coins")
-async def plus_buy_coins(user: User = Depends(get_current_user)):
+async def plus_buy_coins(
+    payload: PlusBuyCoinsRequest | None = None,
+    user: User = Depends(get_current_user),
+):
     async with AsyncSessionLocal() as session:
         user_row = (await session.execute(
             select(User).where(User.id == user.id).with_for_update()
@@ -59,17 +72,17 @@ async def plus_buy_coins(user: User = Depends(get_current_user)):
         if user_row is None:
             raise HTTPException(404, "User not found")
 
-        price = settings.PLUS_PRICE_COINS
+        plan = get_plus_plan(payload.annual if payload else False)
+        price = plan.price_coins
         if user_row.balance < price:
             raise HTTPException(400, f"Нужно {price:,} монет")
 
         now = datetime.utcnow()
-        starts_from = (
-            user_row.plus_expires_at
-            if user_row.plus_expires_at and user_row.plus_expires_at > now
-            else now
+        new_expires = calculate_plus_expiration(
+            user_row.plus_expires_at,
+            now,
+            plan.duration_days,
         )
-        new_expires = starts_from + timedelta(days=settings.PLUS_DURATION_DAYS)
 
         user_row.balance -= price
         user_row.plus_tier = "indy_plus"
@@ -108,6 +121,9 @@ async def plus_buy_coins(user: User = Depends(get_current_user)):
             "ok": True,
             "expires_at": new_expires.isoformat(),
             "balance": user_row.balance,
+            "annual": plan.annual,
+            "duration_days": plan.duration_days,
+            "price_coins": price,
         }
 
 
@@ -173,11 +189,16 @@ async def plus_daily_case(user: User = Depends(get_current_user)):
 async def plus_benefits():
     return {
         "price_stars": settings.PLUS_PRICE_STARS, "price_coins": settings.PLUS_PRICE_COINS, "duration_days": settings.PLUS_DURATION_DAYS,
+        "annual_price_stars": settings.PLUS_ANNUAL_PRICE_STARS,
+        "annual_price_coins": settings.PLUS_ANNUAL_PRICE_COINS,
+        "annual_duration_days": settings.PLUS_ANNUAL_DURATION_DAYS,
+        "annual_discount_percent": settings.PLUS_ANNUAL_DISCOUNT_PERCENT,
         "benefits": [
             {"icon": "lucide:zap", "title": "Больше дропа", "value": f"+{settings.PLUS_BONUS_ATTEMPTS} в день", "desc": f"{settings.PLUS_DAILY_ATTEMPTS} попыток вместо {settings.DAILY_ATTEMPTS}."},
             {"icon": "lucide:swords", "title": "PvP Множитель", "value": f"x{settings.PLUS_PVP_MULTIPLIER} рейтинг", "desc": "Быстрее поднимайся в топ."},
             {"icon": "lucide:percent", "title": "Аукцион", "value": f"{settings.PLUS_AUCTION_COMMISSION}% комиссия", "desc": f"Вместо 10% отдаешь только {settings.PLUS_AUCTION_COMMISSION}%."},
             {"icon": "lucide:shield", "title": "Кланы", "value": "Бесплатно", "desc": "Создание клана за 0 монет."},
-            {"icon": "lucide:gift", "title": "Подарки", "value": "Каждый месяц", "desc": "Эксклюзивные карты и монеты."}
+            {"icon": "lucide:gift", "title": "Подарки", "value": "Каждый месяц", "desc": "Эксклюзивные карты и монеты."},
+            {"icon": "lucide:snowflake", "title": "Ежедневные снежинки", "value": f"+{settings.PLUS_DAILY_SNOWFLAKES_BONUS} в день", "desc": "Дополнительно к базовым 50 в боте."}
         ]
     }

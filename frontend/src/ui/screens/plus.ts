@@ -10,6 +10,10 @@ interface PlusInfo {
   price_coins: number;
   price_stars: number;
   duration_days: number;
+  annual_price_coins: number;
+  annual_price_stars: number;
+  annual_duration_days: number;
+  annual_discount_percent: number;
   daily_case_available: boolean;
 }
 
@@ -70,11 +74,14 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
       <div class="info-card plus-status ${info.is_active ? 'active' : ''}">
         <div class="info-row"><span class="info-row-label">Статус</span><span class="info-row-value ${info.is_active ? 'green' : ''}">${info.is_active ? 'Активна' : 'Не активна'}</span></div>
         <div class="info-row"><span class="info-row-label">Срок</span><span class="info-row-value">${info.is_active ? `${formatDate(info.expires_at)} · ${info.days_left} дн.` : '—'}</span></div>
+        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.duration_days} дн. · ${info.price_stars} ⭐ / ${info.price_coins.toLocaleString('ru-RU')}</span></div>
+        <div class="info-row"><span class="info-row-label">Год · −${info.annual_discount_percent}%</span><span class="info-row-value gold">${info.annual_duration_days} дн. · ${info.annual_price_stars} ⭐ / ${info.annual_price_coins.toLocaleString('ru-RU')}</span></div>
         <div class="info-row"><span class="info-row-label">Баланс</span><span class="info-row-value gold">💰 ${info.balance.toLocaleString('ru-RU')}</span></div>
         ${info.is_active ? `<div class="info-row"><span class="info-row-label">Ежедневный кейс</span><span class="info-row-value">${info.daily_case_available ? 'Доступен' : 'Получен сегодня'}</span></div>` : ''}
         <div class="shop-actions">
-          <button type="button" class="shop-btn primary" data-action="coins">${info.is_active ? 'Продлить' : 'Купить'} за ${info.price_coins.toLocaleString('ru-RU')} монет</button>
-          <button type="button" class="shop-btn" data-action="stars">⭐ ${info.price_stars} звёзд — в боте</button>
+          <button type="button" class="shop-btn primary" data-action="coins">${info.is_active ? 'Продлить месяц' : 'Купить месяц'} · ${info.price_coins.toLocaleString('ru-RU')}</button>
+          <button type="button" class="shop-btn" data-action="coins-annual">${info.is_active ? 'Продлить год' : 'Купить год'} · ${info.annual_price_coins.toLocaleString('ru-RU')} (−${info.annual_discount_percent}%)</button>
+          <button type="button" class="shop-btn" data-action="stars">⭐ Месяц/год звёздами — в боте</button>
           ${info.daily_case_available ? '<button type="button" class="shop-btn" data-action="case">🎁 Открыть ежедневный кейс</button>' : ''}
         </div>
       </div>
@@ -84,11 +91,13 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
       </div>
     `;
 
-    content.querySelector<HTMLButtonElement>('[data-action="coins"]')?.addEventListener('click', async (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
+    const buyCoins = async (annual: boolean, button: HTMLButtonElement) => {
       button.disabled = true;
       try {
-        const result = await apiFetch<{ expires_at: string }>('/api/plus/buy-coins', { method: 'POST' });
+        const result = await apiFetch<{ expires_at: string }>('/api/plus/buy-coins', {
+          method: 'POST',
+          body: JSON.stringify({ annual }),
+        });
         showToast(`Indy+ активна до ${formatDate(result.expires_at)}`, 'success');
         await render();
       } catch (e) {
@@ -96,6 +105,13 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
         showToast(err.message ?? 'Ошибка покупки', 'error');
         button.disabled = false;
       }
+    };
+
+    content.querySelector<HTMLButtonElement>('[data-action="coins"]')?.addEventListener('click', (event) => {
+      void buyCoins(false, event.currentTarget as HTMLButtonElement);
+    });
+    content.querySelector<HTMLButtonElement>('[data-action="coins-annual"]')?.addEventListener('click', (event) => {
+      void buyCoins(true, event.currentTarget as HTMLButtonElement);
     });
 
     content.querySelector('[data-action="stars"]')?.addEventListener('click', () => {

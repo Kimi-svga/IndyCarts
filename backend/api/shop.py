@@ -24,6 +24,10 @@ async def shop_info(user: User = Depends(get_current_user)):
         "plus_price_coins": settings.PLUS_PRICE_COINS,
         "plus_price_stars": settings.PLUS_PRICE_STARS,
         "plus_duration_days": settings.PLUS_DURATION_DAYS,
+        "plus_annual_price_coins": settings.PLUS_ANNUAL_PRICE_COINS,
+        "plus_annual_price_stars": settings.PLUS_ANNUAL_PRICE_STARS,
+        "plus_annual_duration_days": settings.PLUS_ANNUAL_DURATION_DAYS,
+        "plus_annual_discount_percent": settings.PLUS_ANNUAL_DISCOUNT_PERCENT,
     }
 
 

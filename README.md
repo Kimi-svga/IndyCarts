@@ -27,7 +27,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 - **Clans:** Constructor's Cup, clan treasury, invites, and leaderboards.
 - **P4/9 Bank:** loans, refinancing, early repayment, and a trust score.
 - **Winter event:** advent calendar, winter shop, and snowflake rewards.
-- **Indy+:** subscription bonuses, a daily case, and exclusive rewards.
+- **Indy+:** monthly and annual subscriptions with a discount, a daily case, exclusive rewards, and a daily snowflake bonus for subscribers.
 - **Economy and progression:** daily rewards, quests, referrals, achievements, and the premium shop.
 - **Support and moderation:** tickets, roles, warnings, mutes, and bans.
 - **Mini app:** collection, market, PvP, winter shop, animated drop ×10, and beta 2.5D arcade racing with AI bots, laps, track penalties, fullscreen landscape mode, wheel/pedal touch controls, PBR asphalt, dense CC0 forest, and speed-sensitive bicycle-model handling.

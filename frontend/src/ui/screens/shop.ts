@@ -13,6 +13,10 @@ interface ShopInfo {
   plus_price_coins: number;
   plus_price_stars: number;
   plus_duration_days: number;
+  plus_annual_price_coins: number;
+  plus_annual_price_stars: number;
+  plus_annual_duration_days: number;
+  plus_annual_discount_percent: number;
 }
 
 export async function renderShop(container: HTMLElement, router: Router): Promise<void> {
@@ -64,8 +68,8 @@ export async function renderShop(container: HTMLElement, router: Router): Promis
           <iconify-icon icon="lucide:gem" width="18" height="18"></iconify-icon>
           INDY+
         </div>
-        <div class="info-row"><span class="info-row-label">Цена</span><span class="info-row-value">${info.plus_price_stars} ⭐ / ${info.plus_price_coins.toLocaleString('ru-RU')} монет</span></div>
-        <div class="info-row"><span class="info-row-label">Срок</span><span class="info-row-value">${info.plus_duration_days} дней</span></div>
+        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.plus_duration_days} дн. · ${info.plus_price_stars} ⭐ / ${info.plus_price_coins.toLocaleString('ru-RU')}</span></div>
+        <div class="info-row"><span class="info-row-label">Год · −${info.plus_annual_discount_percent}%</span><span class="info-row-value gold">${info.plus_annual_duration_days} дн. · ${info.plus_annual_price_stars} ⭐ / ${info.plus_annual_price_coins.toLocaleString('ru-RU')}</span></div>
         <div class="shop-plus-info">
           +5 попыток в день · ×1.2 PvP · 7% роялти · 5% аукцион
         </div>
