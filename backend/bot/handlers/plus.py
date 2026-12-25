@@ -1,6 +1,6 @@
 """Indy+ подписка: меню, оплата звёздами, оплата монетами, ежедневный кейс."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from aiogram import F, Router
 from aiogram.types import (
@@ -17,6 +17,11 @@ from backend.core.config import settings
 from backend.core.logger import setup_logger
 from backend.db.models import Subscription, SubscriptionPayment, User, UserCard, Card
 from backend.db.session import AsyncSessionLocal
+from backend.services.plus import (
+    calculate_plus_expiration,
+    get_plus_plan,
+    parse_plus_stars_payload,
+)
 
 router = Router()
 logger = setup_logger()
@@ -59,6 +64,7 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"⏳ Осталось: <b>{days_left} дней</b>\n\n"
             f"<b>Твои бонусы:</b>\n"
             f"🎴 +{settings.PLUS_BONUS_ATTEMPTS} попыток в день\n"
+            f"❄️ +{settings.PLUS_DAILY_SNOWFLAKES_BONUS} снежинок в день\n"
             f"⚔️ ×{settings.PLUS_PVP_MULTIPLIER} к PvP-рейтингу\n"
             f"💰 Роялти {settings.PLUS_ROYALTY_PERCENT}%\n"
             f"🎯 Комиссия аукциона {settings.PLUS_AUCTION_COMMISSION}%\n"
@@ -71,8 +77,10 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
         if not daily_claimed:
             b.button(text="🎁 Открыть ежедневный кейс", callback_data="plus_daily_case")
         
-        b.button(text=f"💎 Продлить за {PLUS_PRICE_STARS} ⭐", callback_data="plus_buy_stars")
-        b.button(text=f"🪙 Продлить за {PLUS_PRICE_COINS:,} монет", callback_data="plus_buy_coins")
+        b.button(text=f"💎 Месяц · {PLUS_PRICE_STARS} ⭐", callback_data="plus_buy_stars")
+        b.button(text=f"💎 Год · {settings.PLUS_ANNUAL_PRICE_STARS} ⭐", callback_data="plus_buy_stars_annual")
+        b.button(text=f"🪙 Месяц · {PLUS_PRICE_COINS:,}", callback_data="plus_buy_coins")
+        b.button(text=f"🪙 Год · {settings.PLUS_ANNUAL_PRICE_COINS:,}", callback_data="plus_buy_coins_annual")
         b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
         b.adjust(1)
     else:
@@ -83,7 +91,9 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"━━━━━━━━━━━━━━━━━━\n\n"
             f"<b>Что даёт Indy+:</b>\n\n"
             f"🎴 <b>+{settings.PLUS_BONUS_ATTEMPTS} попыток в день</b>\n"
-            f"Вместо 2 — целых 7. Больше дропа, больше карт.\n\n"
+            f"Итого {settings.PLUS_DAILY_ATTEMPTS} попыток вместо {settings.DAILY_ATTEMPTS}.\n\n"
+            f"❄️ <b>+{settings.PLUS_DAILY_SNOWFLAKES_BONUS} снежинок в день</b>\n"
+            f"Дополнительно к базовым 50 за ежедневный бонус.\n\n"
             f"⚔️ <b>×{settings.PLUS_PVP_MULTIPLIER} к PvP-рейтингу</b>\n"
             f"Побеждаешь — получаешь на 20% больше.\n"
             f"Проигрываешь — теряешь на 20% меньше.\n\n"
@@ -105,17 +115,19 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"Вместо 3. Больше творчества.\n\n"
             f"━━━━━━━━━━━━━━━━━━\n\n"
             f"<b>Цена:</b>\n"
-            f"⭐ <b>{PLUS_PRICE_STARS} звёзд</b> — оплата через Telegram\n"
-            f"🪙 или <b>{PLUS_PRICE_COINS:,} монет</b> — внутриигровая валюта\n\n"
-            f"<b>Срок:</b> {PLUS_DURATION_DAYS} дней\n\n"
+            f"📆 Месяц: {PLUS_DURATION_DAYS} дн. · {PLUS_PRICE_STARS} ⭐ / {PLUS_PRICE_COINS:,} монет\n"
+            f"📆 Год: {settings.PLUS_ANNUAL_DURATION_DAYS} дн. · {settings.PLUS_ANNUAL_PRICE_STARS} ⭐ / {settings.PLUS_ANNUAL_PRICE_COINS:,} монет\n"
+            f"💚 Скидка года: {settings.PLUS_ANNUAL_DISCOUNT_PERCENT}%\n\n"
             f"━━━━━━━━━━━━━━━━━━\n\n"
             f"💚 <i>Indy+ помогает оплачивать сервера\n"
             f"и разработку новых обновлений.\n"
             f"Спасибо, что поддерживаешь проект.</i>"
         )
         b = InlineKeyboardBuilder()
-        b.button(text=f"⭐ Купить за {PLUS_PRICE_STARS} звёзд", callback_data="plus_buy_stars")
-        b.button(text=f"🪙 Купить за {PLUS_PRICE_COINS:,} монет", callback_data="plus_buy_coins")
+        b.button(text=f"⭐ Месяц · {PLUS_PRICE_STARS} звёзд", callback_data="plus_buy_stars")
+        b.button(text=f"⭐ Год · {settings.PLUS_ANNUAL_PRICE_STARS} звёзд", callback_data="plus_buy_stars_annual")
+        b.button(text=f"🪙 Месяц · {PLUS_PRICE_COINS:,} монет", callback_data="plus_buy_coins")
+        b.button(text=f"🪙 Год · {settings.PLUS_ANNUAL_PRICE_COINS:,} монет", callback_data="plus_buy_coins_annual")
         b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
         b.adjust(1)
 
@@ -175,7 +187,17 @@ async def cb_plus_daily_case(query: CallbackQuery) -> None:
 
 @router.callback_query(F.data == "plus_buy_stars")
 async def cb_plus_buy_stars(query: CallbackQuery) -> None:
+    await _buy_plus_stars(query, annual=False)
+
+
+@router.callback_query(F.data == "plus_buy_stars_annual")
+async def cb_plus_buy_stars_annual(query: CallbackQuery) -> None:
+    await _buy_plus_stars(query, annual=True)
+
+
+async def _buy_plus_stars(query: CallbackQuery, annual: bool) -> None:
     await safe_answer(query)
+    plan = get_plus_plan(annual)
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
@@ -186,18 +208,18 @@ async def cb_plus_buy_stars(query: CallbackQuery) -> None:
         await safe_answer(query, "❌ Сначала /start", show_alert=True)
         return
 
-    payload = f"plus_stars_{user.id}"
+    payload = f"plus_stars_{user.id}{'_annual' if annual else ''}"
 
     await query.message.answer_invoice(
         title="💎 Indy+",
-        description=f"Подписка Indy+ на {PLUS_DURATION_DAYS} дней",
+        description=f"Подписка Indy+ на {plan.duration_days} дней",
         payload=payload,
         provider_token="",           # ← ПУСТАЯ СТРОКА для цифровых товаров
         currency="XTR",              # ← XTR = Telegram Stars
         prices=[
             LabeledPrice(
-                label=f"Indy+ на {PLUS_DURATION_DAYS} дней",
-                amount=PLUS_PRICE_STARS,
+                label=f"Indy+ на {plan.duration_days} дней",
+                amount=plan.price_stars,
             ),
         ],
         start_parameter="plus_subscription",
@@ -224,15 +246,17 @@ async def on_successful_payment(message: Message) -> None:
         return
 
     try:
-        user_id = int(payload.replace("plus_stars_", ""))
+        user_id, annual = parse_plus_stars_payload(payload)
     except ValueError:
         logger.error(f"Невалидный payload: {payload}")
         return
 
+    plan = get_plus_plan(annual)
     await _activate_plus(
         user_id=user_id,
         method="stars",
-        stars_amount=PLUS_PRICE_STARS,
+        stars_amount=plan.price_stars,
+        duration_days=plan.duration_days,
         telegram_payment_id=payment.telegram_payment_charge_id,
         bot=message.bot,
         message=message,
@@ -243,7 +267,17 @@ async def on_successful_payment(message: Message) -> None:
 
 @router.callback_query(F.data == "plus_buy_coins")
 async def cb_plus_buy_coins(query: CallbackQuery) -> None:
+    await _buy_plus_coins(query, annual=False)
+
+
+@router.callback_query(F.data == "plus_buy_coins_annual")
+async def cb_plus_buy_coins_annual(query: CallbackQuery) -> None:
+    await _buy_plus_coins(query, annual=True)
+
+
+async def _buy_plus_coins(query: CallbackQuery, annual: bool) -> None:
     await safe_answer(query)
+    plan = get_plus_plan(annual)
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
@@ -253,22 +287,23 @@ async def cb_plus_buy_coins(query: CallbackQuery) -> None:
         if user is None:
             return
 
-        if user.balance < PLUS_PRICE_COINS:
+        if user.balance < plan.price_coins:
             await safe_answer(
                 query,
-                f"❌ Нужно {PLUS_PRICE_COINS:,} монет. У тебя {user.balance:,}.",
+                f"❌ Нужно {plan.price_coins:,} монет. У тебя {user.balance:,}.",
                 show_alert=True,
             )
             return
 
-        user.balance -= PLUS_PRICE_COINS
+        user.balance -= plan.price_coins
         await session.commit()
         user_id = user.id
 
     await _activate_plus(
         user_id=user_id,
         method="coins",
-        coins_amount=PLUS_PRICE_COINS,
+        coins_amount=plan.price_coins,
+        duration_days=plan.duration_days,
         bot=query.bot,
         callback=query,
     )
@@ -282,6 +317,7 @@ async def _activate_plus(
     bot,
     stars_amount: int = 0,
     coins_amount: int = 0,
+    duration_days: int | None = None,
     telegram_payment_id: str | None = None,
     message: Message | None = None,
     callback: CallbackQuery | None = None,
@@ -297,10 +333,11 @@ async def _activate_plus(
             logger.error(f"User {user_id} не найден")
             return
 
-        if user.plus_expires_at and user.plus_expires_at > now:
-            new_expires = user.plus_expires_at + timedelta(days=PLUS_DURATION_DAYS)
-        else:
-            new_expires = now + timedelta(days=PLUS_DURATION_DAYS)
+        new_expires = calculate_plus_expiration(
+            user.plus_expires_at,
+            now,
+            duration_days or PLUS_DURATION_DAYS,
+        )
 
         user.plus_tier = "indy_plus"
         user.plus_expires_at = new_expires
