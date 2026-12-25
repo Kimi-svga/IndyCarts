@@ -29,7 +29,9 @@ export type ScreenName =
   | 'advent'
   | 'winter-shop';
 
-type ScreenHandler = (container: HTMLElement) => void | Promise<void>;
+type ScreenHandler = (
+  container: HTMLElement,
+) => void | (() => void) | Promise<void | (() => void)>;
 
 const SUB_TITLES: Partial<Record<ScreenName, string>> = {
   collection: 'Карты',
@@ -56,6 +58,7 @@ const SUB_TITLES: Partial<Record<ScreenName, string>> = {
 export class Router {
   private screens = new Map<ScreenName, ScreenHandler>();
   private current: ScreenName | null = null;
+  private cleanup: (() => void) | null = null;
   private container: HTMLElement;
 
   constructor(container: HTMLElement) {
@@ -74,6 +77,8 @@ export class Router {
     }
 
     this.current = name;
+    this.cleanup?.();
+    this.cleanup = null;
     this.container.innerHTML = '';
 
     const screenEl = document.createElement('div');
@@ -87,7 +92,8 @@ export class Router {
       : null;
     if (subHeader) screenEl.appendChild(subHeader);
 
-    await handler(screenEl);
+    const cleanup = await handler(screenEl);
+    if (typeof cleanup === 'function') this.cleanup = cleanup;
 
     if (subHeader) {
       if (!subHeader.isConnected) {

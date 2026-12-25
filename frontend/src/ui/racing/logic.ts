@@ -12,6 +12,8 @@ export interface CarSpec {
   readonly acceleration: number;
   readonly brakeForce: number;
   readonly turnRate: number;
+  readonly wheelbase: number;
+  readonly maxSteerAngle: number;
   readonly drag: number;
   readonly downforce: number;
   readonly grip: number;
@@ -65,6 +67,7 @@ export const TRACK_HARD_LIMIT = 82;
 export const FIXED_TIME_STEP = 1 / 60;
 export const RACE_LAPS = 3;
 export const RESET_PENALTY_SECONDS = 3;
+export const STEERING_SPEED_REFERENCE = 100;
 
 export const CARS: readonly CarSpec[] = [
   {
@@ -76,9 +79,11 @@ export const CARS: readonly CarSpec[] = [
     acceleration: 260,
     brakeForce: 430,
     turnRate: 2.35,
+    wheelbase: 14,
+    maxSteerAngle: 0.42,
     drag: 0.00075,
     downforce: 0.000018,
-    grip: 5.8,
+    grip: 14,
   },
   {
     id: 'vector',
@@ -89,9 +94,11 @@ export const CARS: readonly CarSpec[] = [
     acceleration: 250,
     brakeForce: 400,
     turnRate: 2.05,
+    wheelbase: 14.5,
+    maxSteerAngle: 0.4,
     drag: 0.00065,
     downforce: 0.000024,
-    grip: 6.4,
+    grip: 16,
   },
 ];
 
@@ -139,15 +146,19 @@ export function createRaceState(
   const forwardY = Math.sin(angle);
   const sideX = -forwardY;
   const sideY = forwardX;
+  const previous = track.points[track.points.length - 2] ?? start;
+  const incomingAngle = Math.hypot(start.x - previous.x, start.y - previous.y) < 0.01
+    ? angle
+    : Math.atan2(start.y - previous.y, start.x - previous.x);
   const row = Math.floor(gridSlot / 2);
-  const side = gridSlot === 0 ? 0 : (gridSlot % 2 === 0 ? 1 : -1) * (24 + row * 8);
-  const behind = gridSlot === 0 ? 0 : 18 + row * 38;
+  const side = gridSlot === 0 ? 0 : (gridSlot % 2 === 0 ? 1 : -1) * (18 + row * 6);
+  const behind = gridSlot === 0 ? 0 : 20 + row * 26;
 
   return {
     car,
     track,
-    x: start.x + sideX * side - forwardX * behind,
-    y: start.y + sideY * side - forwardY * behind,
+    x: start.x + sideX * side - Math.cos(incomingAngle) * behind,
+    y: start.y + sideY * side - Math.sin(incomingAngle) * behind,
     angle,
     vx: 0,
     vy: 0,
@@ -190,38 +201,45 @@ export function updateRace(
   const lateralSpeed = -state.vx * sine + state.vy * cosine;
   const speed = Math.hypot(state.vx, state.vy);
   const downforce = state.car.downforce * speed * speed;
+  const speedRatio = clamp(forwardSpeed / state.car.maxSpeed, 0, 1);
 
   let engine = 0;
-  if (input.forward) {
-    engine = state.car.acceleration
-      * (1 - 0.55 * clamp(forwardSpeed / state.car.maxSpeed, 0, 1));
-  }
-  if (input.backward) {
-    engine -= forwardSpeed > 10
-      ? state.car.brakeForce
-      : state.car.acceleration * 0.55;
+  if (input.forward !== input.backward) {
+    if (input.forward) {
+      engine = state.car.acceleration * (1 - 0.35 * speedRatio);
+    } else if (forwardSpeed > 1) {
+      engine = -state.car.brakeForce;
+    } else {
+      engine = -state.car.acceleration * 0.55;
+    }
   }
 
   const drag = state.car.drag * forwardSpeed * Math.abs(forwardSpeed);
   const rollingResistance = forwardSpeed * 0.18;
   let nextForward = forwardSpeed + (engine - drag - rollingResistance) * dt;
+  if (input.backward && forwardSpeed > 0 && nextForward < 0) nextForward = 0;
   nextForward = clamp(nextForward, -state.car.maxSpeed * 0.35, state.car.maxSpeed);
 
   const steering = Number(input.right) - Number(input.left);
-  const speedFactor = clamp(Math.abs(forwardSpeed) / 60, 0, 1);
-  const handbrakeSteer = input.handbrake ? 1.35 : 1;
-  const aeroStability = 1 + Math.min(downforce, 3) * 0.025;
-  const angle = state.angle + steering * state.car.turnRate * dt
-    * speedFactor * handbrakeSteer * aeroStability * (forwardSpeed < 0 ? -1 : 1);
+  const steerAngle = steering * state.car.maxSteerAngle
+    / (1 + Math.abs(forwardSpeed) / STEERING_SPEED_REFERENCE);
+  const handbrakeSteer = input.handbrake ? 1.25 : 1;
+  const yawRate = forwardSpeed / state.car.wheelbase
+    * Math.tan(steerAngle * handbrakeSteer);
+  const angle = state.angle + clamp(yawRate, -state.car.turnRate, state.car.turnRate) * dt;
 
-  const grip = state.car.grip
-    * (1 + Math.min(downforce, 4) * 0.35)
-    * (input.handbrake ? 0.16 : 1);
-  const nextLateral = lateralSpeed * Math.exp(-grip * dt);
   const nextCosine = Math.cos(angle);
   const nextSine = Math.sin(angle);
-  let vx = nextCosine * nextForward - nextSine * nextLateral;
-  let vy = nextSine * nextForward + nextCosine * nextLateral;
+  const worldVx = cosine * nextForward - sine * lateralSpeed;
+  const worldVy = sine * nextForward + cosine * lateralSpeed;
+  const forwardInNewFrame = worldVx * nextCosine + worldVy * nextSine;
+  const lateralInNewFrame = -worldVx * nextSine + worldVy * nextCosine;
+  const grip = state.car.grip
+    * (1 + Math.min(downforce, 4) * 0.35)
+    * (input.handbrake ? 0.12 : 1);
+  const nextLateral = lateralInNewFrame * Math.exp(-grip * dt);
+  let vx = nextCosine * forwardInNewFrame - nextSine * nextLateral;
+  let vy = nextSine * forwardInNewFrame + nextCosine * nextLateral;
   let x = state.x + vx * dt;
   let y = state.y + vy * dt;
   let angleAfterCollision = angle;

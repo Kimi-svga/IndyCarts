@@ -162,8 +162,9 @@ router.register('pvp', async (el) => {
 });
 
 router.register('racing', (el) => {
-  renderRacing(el);
+  const cleanup = renderRacing(el);
   updateBottomNav(null);
+  return cleanup;
 });
 
 router.register('bank', async (el) => {

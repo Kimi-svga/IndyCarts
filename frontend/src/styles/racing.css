@@ -184,6 +184,14 @@
   border-color: var(--accent);
 }
 
+.racing-orientation-hint {
+  display: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .racing-touch {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -213,6 +221,16 @@
   font-weight: 700;
 }
 
+.racing-game-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.racing-game-tools > button {
+  flex: 1;
+}
+
+.racing-fullscreen,
 .racing-reset {
   width: 100%;
   padding: 10px;
@@ -225,6 +243,12 @@
   font-size: 10px;
 }
 
+.racing-fullscreen {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.racing-fullscreen:active,
 .racing-reset:active {
   color: var(--text);
   border-color: var(--accent);
@@ -277,5 +301,90 @@
   .racing-choice-visual svg,
   .racing-choice[data-track] .racing-choice-visual svg {
     height: 78px;
+  }
+}
+
+@media (orientation: portrait) {
+  .racing-orientation-hint {
+    display: block;
+  }
+
+  .racing-canvas {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+body.racing-fullscreen-active {
+  overflow: hidden;
+}
+
+.screen.racing-screen-fullscreen-active {
+  animation: none;
+  transform: none;
+}
+
+.racing-beta.racing-fullscreen-active {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.racing-beta.racing-fullscreen-active .racing-game {
+  flex: 1;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+}
+
+.racing-beta.racing-fullscreen-active .racing-hud {
+  flex-shrink: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.racing-beta.racing-fullscreen-active .racing-hud > div {
+  padding: 5px 6px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-canvas {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: 6px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-touch {
+  flex-shrink: 0;
+}
+
+.racing-beta.racing-fullscreen-active .racing-touch button {
+  min-height: 42px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-game-tools,
+.racing-beta.racing-fullscreen-active .racing-orientation-hint {
+  flex-shrink: 0;
+}
+
+.racing-beta.racing-fullscreen-active .racing-result {
+  position: absolute;
+  inset: 15%;
+  z-index: 2;
+  overflow: auto;
+}
+
+@media (orientation: portrait) {
+  .racing-beta.racing-fullscreen-active .racing-hud {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

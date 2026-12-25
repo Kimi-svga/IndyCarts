@@ -38,6 +38,8 @@ import {
   type TrackSpec,
 } from './logic';
 
+const CAR_VISUAL_SCALE = 1.35;
+
 export class RacingScene {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -50,6 +52,7 @@ export class RacingScene {
   private track: TrackSpec | null = null;
   private trackVersion = 0;
   private cameraInitialized = false;
+  private cameraAngle = 0;
   private disposed = false;
   private lastWidth = 0;
   private lastHeight = 0;
@@ -58,7 +61,7 @@ export class RacingScene {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(0x0c0c0c);
-    this.camera = new PerspectiveCamera(45, 1, 0.1, 3000);
+    this.camera = new PerspectiveCamera(50, 1, 0.1, 3000);
     this.scene.background = new Color(0x0c0c0c);
     this.scene.fog = new Fog(0x0c0c0c, 650, 1500);
     this.scene.add(this.trackGroup, this.carGroup);
@@ -253,14 +256,41 @@ export class RacingScene {
   private updateCamera(player: RaceState): void {
     const x = player.x - RACING_WIDTH / 2;
     const z = player.y - RACING_HEIGHT / 2;
-    const desired = new Vector3(x - 145, 205, z + 185);
+    if (!this.cameraInitialized) {
+      this.cameraAngle = player.angle;
+    } else {
+      const difference = Math.atan2(
+        Math.sin(player.angle - this.cameraAngle),
+        Math.cos(player.angle - this.cameraAngle),
+      );
+      this.cameraAngle += difference * 0.12;
+    }
+
+    const forwardX = Math.cos(this.cameraAngle);
+    const forwardZ = Math.sin(this.cameraAngle);
+    const speedRatio = Math.min(1, player.speed / player.car.maxSpeed);
+    const isPortrait = this.camera.aspect < 1 || window.innerHeight > window.innerWidth;
+    const portraitDistance = isPortrait ? 0.82 : 1;
+    const distance = (42 + speedRatio * 14) * portraitDistance;
+    const height = 24 + speedRatio * 5;
+    const desired = new Vector3(
+      x - forwardX * distance,
+      height,
+      z - forwardZ * distance,
+    );
     if (!this.cameraInitialized) {
       this.camera.position.copy(desired);
       this.cameraInitialized = true;
     } else {
-      this.camera.position.lerp(desired, 0.08);
+      this.camera.position.lerp(desired, 0.12);
     }
-    this.camera.lookAt(x, 0, z);
+
+    const lookAhead = 16 + speedRatio * 12;
+    this.camera.lookAt(
+      x + forwardX * lookAhead,
+      1.2,
+      z + forwardZ * lookAhead,
+    );
   }
 
   private resizeIfNeeded(): void {
@@ -369,6 +399,7 @@ function createCarMesh(car: CarSpec): Group {
     }
   }
 
+  group.scale.setScalar(CAR_VISUAL_SCALE);
   return group;
 }
 

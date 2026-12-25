@@ -18,10 +18,11 @@ import {
   type TrackSpec,
 } from '../racing/logic';
 import type { RacingScene as RacingSceneType } from '../racing/scene';
+import { RacingFullscreenController } from '../racing/fullscreen';
 
 const BOT_COUNT = 3;
 
-export function renderRacing(container: HTMLElement): void {
+export function renderRacing(container: HTMLElement): () => void {
   const root = document.createElement('div');
   root.className = 'racing-beta';
   root.innerHTML = `
@@ -39,7 +40,7 @@ export function renderRacing(container: HTMLElement): void {
         </select>
       </label>
       <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">2.5D beta. WASD / gamepad / touch. Space — drift, R — сброс с штрафом +3с.</div>
+      <div class="racing-hint">2.5D beta. WASD / gamepad / touch. Space — drift, R — сброс +3с. Для телефона: полный экран и альбомная ориентация.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
@@ -51,6 +52,7 @@ export function renderRacing(container: HTMLElement): void {
         <div><span>ШТРАФ</span><b data-racing-penalty>—</b></div>
       </div>
       <canvas class="racing-canvas" width="${RACING_WIDTH}" height="${RACING_HEIGHT}" tabindex="0" aria-label="Гоночная трасса"></canvas>
+      <div class="racing-orientation-hint">Поверни телефон горизонтально для лучшего обзора</div>
       <div class="racing-touch" aria-label="Touch управление">
         <button type="button" data-control="left" aria-label="Влево">←</button>
         <button type="button" data-control="forward" aria-label="Газ">↑</button>
@@ -58,7 +60,10 @@ export function renderRacing(container: HTMLElement): void {
         <button type="button" data-control="right" aria-label="Вправо">→</button>
         <button type="button" data-control="handbrake" aria-label="Drift">DRIFT</button>
       </div>
-      <button class="racing-reset" type="button">RESET · +3S</button>
+      <div class="racing-game-tools">
+        <button class="racing-fullscreen" type="button" aria-pressed="false">ПОЛНЫЙ ЭКРАН</button>
+        <button class="racing-reset" type="button">RESET · +3S</button>
+      </div>
       <div class="racing-result hidden"></div>
     </div>
   `;
@@ -70,6 +75,7 @@ export function renderRacing(container: HTMLElement): void {
   const result = requiredElement<HTMLElement>(root, '.racing-result');
   const startButton = requiredElement<HTMLButtonElement>(root, '.racing-start');
   const resetButton = requiredElement<HTMLButtonElement>(root, '.racing-reset');
+  const fullscreenButton = requiredElement<HTMLButtonElement>(root, '.racing-fullscreen');
   const timeElement = requiredElement<HTMLElement>(root, '[data-racing-time]');
   const lapElement = requiredElement<HTMLElement>(root, '[data-racing-lap]');
   const progressElement = requiredElement<HTMLElement>(root, '[data-racing-progress]');
@@ -100,6 +106,11 @@ export function renderRacing(container: HTMLElement): void {
     right: false,
     handbrake: false,
   };
+
+  const fullscreen = new RacingFullscreenController(root, (active) => {
+    fullscreenButton.textContent = active ? 'ВЫХОД' : 'ПОЛНЫЙ ЭКРАН';
+    fullscreenButton.setAttribute('aria-pressed', String(active));
+  });
 
   const carChoices = root.querySelector<HTMLElement>('[data-role="cars"]');
   const trackChoices = root.querySelector<HTMLElement>('[data-role="tracks"]');
@@ -176,8 +187,19 @@ export function renderRacing(container: HTMLElement): void {
     animationFrame = 0;
   };
 
+  const cleanup = () => {
+    startRequest += 1;
+    running = false;
+    stopAnimation();
+    resetInput();
+    scene?.dispose();
+    scene = null;
+    fullscreen.dispose();
+  };
+
   const showSetup = () => {
     startRequest += 1;
+    void fullscreen.exit();
     starting = false;
     running = false;
     stopAnimation();
@@ -221,6 +243,7 @@ export function renderRacing(container: HTMLElement): void {
   const finishRace = () => {
     if (!race) return;
     running = false;
+    void fullscreen.exit();
     stopAnimation();
     const finalTime = elapsed + race.penaltySeconds;
     const position = 1 + bots.filter((bot) => {
@@ -275,10 +298,7 @@ export function renderRacing(container: HTMLElement): void {
 
   const frame = (now: number) => {
     if (!root.isConnected) {
-      running = false;
-      scene?.dispose();
-      scene = null;
-      animationFrame = 0;
+      cleanup();
       return;
     }
 
@@ -338,6 +358,7 @@ export function renderRacing(container: HTMLElement): void {
     result.classList.add('hidden');
     setup.classList.add('hidden');
     game.classList.remove('hidden');
+    void fullscreen.enter();
 
     try {
       const { RacingScene } = await import('../racing/scene');
@@ -365,6 +386,10 @@ export function renderRacing(container: HTMLElement): void {
 
   startButton.addEventListener('click', startRace);
   resetButton.addEventListener('click', resetPlayer);
+  fullscreenButton.addEventListener('click', () => {
+    if (fullscreen.isActive) void fullscreen.exit();
+    else void fullscreen.enter();
+  });
 
   const keyMap: Record<string, keyof RaceInput> = {
     ArrowUp: 'forward',
@@ -417,6 +442,8 @@ export function renderRacing(container: HTMLElement): void {
     button.addEventListener('pointercancel', release);
     button.addEventListener('pointerleave', release);
   });
+
+  return cleanup;
 }
 
 function requiredElement<T extends Element>(root: HTMLElement, selector: string): T {
