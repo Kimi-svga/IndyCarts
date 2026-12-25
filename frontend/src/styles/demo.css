@@ -3,7 +3,7 @@
 html,
 body {
   background: var(--bg);
-  background-image: none;
+  background-image: var(--bg-gradient);
 }
 
 #app {
@@ -603,10 +603,14 @@ body.winter .hdr-word span {
   display: flex;
   justify-content: space-around;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-top: 1px solid var(--line);
+  background: var(--bg-2);
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   z-index: 100;
   flex-shrink: 0;
 }
@@ -627,8 +631,10 @@ body.winter .hdr-word span {
 }
 
 .app-bottom-nav.bottom-nav .nav-item.active {
-  color: var(--text);
-  background: none;
+  color: #fff;
+  background: var(--accent-gradient);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px var(--accent-soft);
 }
 
 .app-bottom-nav.bottom-nav .nav-item:active {

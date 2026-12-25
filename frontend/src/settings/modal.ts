@@ -3,14 +3,15 @@
  */
 
 import {
+  ACCENTS,
   DEFAULT_SETTINGS,
+  THEME_PRESETS,
   applySettings,
   loadSettings,
   saveSettings,
 } from './store';
 
-import type { Settings, Accent } from '@/types/theme';
-import { ACCENTS } from '@/types/theme';
+import type { Accent, Settings, ThemePreset } from './store';
 
 export class SettingsModal {
   private overlay: HTMLElement;
@@ -89,6 +90,15 @@ export class SettingsModal {
                  title="${String(ACCENTS[a].color)}">
             </div>
           `).join('')}
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">Градиент и стекло</div>
+        <div class="setting-options">
+          ${(Object.keys(THEME_PRESETS) as ThemePreset[]).map((preset) =>
+            this.option('preset', preset, THEME_PRESETS[preset].label),
+          ).join('')}
         </div>
       </div>
 
