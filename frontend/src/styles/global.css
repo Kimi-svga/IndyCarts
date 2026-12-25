@@ -6,6 +6,11 @@
   --accent: #e10600;
   --accent-hover: #ff1801;
   --accent-soft: rgba(225, 6, 0, 0.15);
+  --accent-gradient: linear-gradient(135deg, #e10600, #ff1801);
+  --bg-gradient: linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, var(--accent)) 0%, var(--bg) 52%, color-mix(in srgb, var(--bg) 88%, var(--blue)) 100%);
+  --glass-bg: color-mix(in srgb, var(--bg) 72%, transparent);
+  --glass-border: color-mix(in srgb, var(--accent) 35%, transparent);
+  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
   --bg: #0a0a0a;
   --bg-2: #141416;
   --bg-3: #1a1a1c;
@@ -60,17 +65,7 @@
 html,
 body {
   background: var(--bg);
-  background-image:
-    radial-gradient(
-      ellipse at top,
-      color-mix(in srgb, var(--accent) 6%, transparent) 0%,
-      transparent 50%
-    ),
-    radial-gradient(
-      ellipse at bottom,
-      rgba(59, 130, 246, 0.04) 0%,
-      transparent 50%
-    );
+  background-image: var(--bg-gradient);
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--font-size-base);

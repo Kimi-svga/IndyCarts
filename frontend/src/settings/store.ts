@@ -3,6 +3,7 @@
  */
 
 export type Theme = 'system' | 'dark' | 'light';
+export type ThemePreset = 'default' | 'aurora' | 'sunset' | 'ocean' | 'mono';
 export type Accent = 'red' | 'blue' | 'green' | 'orange' | 'purple' | 'gold';
 export type FontSize = 'small' | 'medium' | 'large';
 export type Density = 'compact' | 'normal' | 'spacious';
@@ -14,6 +15,7 @@ export type Winter = 'on' | 'off';
 
 export interface Settings {
   theme: Theme;
+  preset: ThemePreset;
   accent: Accent;
   fontSize: FontSize;
   density: Density;
@@ -26,6 +28,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  preset: 'default',
   accent: 'red',
   fontSize: 'medium',
   density: 'normal',
@@ -43,6 +46,14 @@ export const ACCENTS: Record<Accent, { color: string; hover: string; soft: strin
   orange: { color: '#f97316', hover: '#fb923c', soft: 'rgba(249, 115, 22, 0.15)', label: '🟠 Оранжевый' },
   purple: { color: '#8b5cf6', hover: '#a78bfa', soft: 'rgba(139, 92, 246, 0.15)', label: '🟣 Фиолетовый' },
   gold:   { color: '#d4a017', hover: '#eab308', soft: 'rgba(212, 160, 23, 0.15)', label: '🟡 Золотой' },
+};
+
+export const THEME_PRESETS: Record<ThemePreset, { label: string; color: string; secondary: string }> = {
+  default: { label: 'Классика', color: 'var(--accent)', secondary: 'var(--blue)' },
+  aurora: { label: 'Аврора', color: '#8b5cf6', secondary: '#22d3ee' },
+  sunset: { label: 'Закат', color: '#f97316', secondary: '#ef4444' },
+  ocean: { label: 'Океан', color: '#3b82f6', secondary: '#22c55e' },
+  mono: { label: 'Монохром', color: '#a0a0a0', secondary: '#666666' },
 };
 
 export const FONT_SIZES: Record<FontSize, string> = {
@@ -94,10 +105,19 @@ export function saveSettings(s: Settings): void {
 export function applySettings(s: Settings): void {
   const root = document.documentElement;
   const accent = ACCENTS[s.accent] || ACCENTS.red;
+  const preset = THEME_PRESETS[s.preset] || THEME_PRESETS.default;
+  let activeAccent = accent.color;
+  let activeHover = accent.hover;
 
   root.style.setProperty('--accent', accent.color);
   root.style.setProperty('--accent-hover', accent.hover);
   root.style.setProperty('--accent-soft', accent.soft);
+  root.style.setProperty(
+    '--bg-gradient',
+    `linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, ${preset.color}) 0%, var(--bg) 52%, color-mix(in srgb, var(--bg) 88%, ${preset.secondary}) 100%)`,
+  );
+  root.style.setProperty('--glass-bg', 'color-mix(in srgb, var(--bg) 72%, transparent)');
+  root.style.setProperty('--glass-border', `color-mix(in srgb, ${preset.color} 35%, transparent)`);
 
   let theme: 'dark' | 'light' = 'dark';
   if (s.theme === 'system') {
@@ -146,22 +166,28 @@ export function applySettings(s: Settings): void {
 
     // Акцент зависит от текущей темы
     if (theme === 'light') {
-      root.style.setProperty('--accent', '#2c7fb8');
-      root.style.setProperty('--accent-hover', '#4aa8e0');
+      activeAccent = '#2c7fb8';
+      activeHover = '#4aa8e0';
+      root.style.setProperty('--accent', activeAccent);
+      root.style.setProperty('--accent-hover', activeHover);
       root.style.setProperty('--accent-soft', 'rgba(44, 127, 184, 0.12)');
     } else {
-      root.style.setProperty('--accent', '#4aa8e0');
-      root.style.setProperty('--accent-hover', '#7fc8f0');
+      activeAccent = '#4aa8e0';
+      activeHover = '#7fc8f0';
+      root.style.setProperty('--accent', activeAccent);
+      root.style.setProperty('--accent-hover', activeHover);
       root.style.setProperty('--accent-soft', 'rgba(74, 168, 224, 0.15)');
     }
   } else {
     document.body.classList.remove('winter');
   }
 
+  root.style.setProperty('--accent-gradient', `linear-gradient(135deg, ${activeAccent}, ${activeHover})`);
+
   // Telegram colors
   if (window.Telegram?.WebApp) {
     try {
-      window.Telegram.WebApp.setHeaderColor(accent.color);
+      window.Telegram.WebApp.setHeaderColor(activeAccent);
       window.Telegram.WebApp.setBackgroundColor(theme === 'dark' ? '#0a0a0a' : '#fafafa');
     } catch {
       // ignore

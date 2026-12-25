@@ -31,6 +31,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 - **Economy and progression:** daily rewards, quests, referrals, achievements, and the premium shop.
 - **Support and moderation:** tickets, roles, warnings, mutes, and bans.
 - **Mini app:** collection, market, PvP, winter shop, animated drop ×10, and beta 2.5D arcade racing with AI bots, laps, track penalties, fullscreen landscape mode, wheel/pedal touch controls, PBR asphalt, dense CC0 forest, and speed-sensitive bicycle-model handling.
+- **Themes:** gradient presets, liquid-glass navigation, and Google Fonts (Unbounded, Onest, JetBrains Mono) with Cyrillic support.
 
 ## Tech stack
 
