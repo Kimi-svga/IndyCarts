@@ -1,5 +1,14 @@
 import type { Router } from '../router';
 import { createTelegramAvatar } from '../components/avatar';
+import { clanBadgeIcon } from '../components/clan-badge';
+
+export interface ProfileClan {
+  name: string;
+  tag: string;
+  badge: string | null;
+  is_owner: boolean;
+  can_display_badge: boolean;
+}
 
 interface MeData {
   username: string;
@@ -8,6 +17,7 @@ interface MeData {
   pvp_rating: number;
   daily_streak: number;
   custom_title?: string | null;
+  clan?: ProfileClan | null;
 }
 
 export function renderProfile(
@@ -56,8 +66,15 @@ export function renderProfile(
 
   const cardTitle = document.createElement('div');
   cardTitle.className = 'sub-card-title';
-  cardTitle.textContent = d.custom_title || d.username || 'Expo';
+  const clanBadge = d.clan?.can_display_badge && d.clan.badge
+    ? clanBadgeIcon(d.clan.badge, 24)
+    : '';
+  cardTitle.innerHTML = `${clanBadge}<span>${escapeHtml(d.custom_title || d.username || 'Expo')}</span>`;
   card.appendChild(cardTitle);
+
+  if (d.clan) {
+    card.appendChild(createRow('Клан', `[${d.clan.tag}] ${d.clan.name}`));
+  }
 
   card.append(
     createRow('Баланс', formatNumber(d.balance), 'gold'),

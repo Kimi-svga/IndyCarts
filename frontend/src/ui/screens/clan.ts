@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { CLAN_BADGES, CLAN_BADGE_LABELS, clanBadgeIcon } from '../components/clan-badge';
 
 interface ClanInfo {
   id: number;
@@ -15,6 +16,9 @@ interface ClanInfo {
   members_count: number;
   is_open: boolean;
   owner: string;
+  badge: string;
+  is_owner?: boolean;
+  can_customize_badge?: boolean;
 }
 
 interface MyClan {
@@ -55,7 +59,8 @@ export async function renderClan(container: HTMLElement): Promise<void> {
 
       content.innerHTML = `
         <div class="clan-hero">
-          <div class="clan-tag-name">[${c.tag}] ${c.name}</div>
+          <div class="clan-hero-badge">${clanBadgeIcon(c.badge)}</div>
+          <div class="clan-tag-name">[${escapeHtml(c.tag)}] ${escapeHtml(c.name)}</div>
           <div class="clan-meta">Уровень ${c.level} · ${c.members_count} участников</div>
           <div class="clan-stats">
             <div class="clan-stat">
@@ -72,6 +77,8 @@ export async function renderClan(container: HTMLElement): Promise<void> {
             </div>
           </div>
           <div class="clan-role">Твоя роль: ${roleLabel(my.role)}</div>
+          ${c.can_customize_badge ? renderBadgePicker(c.badge) : ''}
+          ${c.is_owner && !c.can_customize_badge ? '<div class="clan-badge-hint">Для выбора значка нужен активный Indy+</div>' : ''}
         </div>
 
         <div class="info-card">
@@ -82,6 +89,7 @@ export async function renderClan(container: HTMLElement): Promise<void> {
           <div class="info-row"><span class="info-row-label">🎴 Попытки</span><span class="info-row-value">+${bonuses.attempts}</span></div>
         </div>
       `;
+      bindBadgePicker(content, render);
       return;
     }
 
@@ -101,7 +109,8 @@ export async function renderClan(container: HTMLElement): Promise<void> {
                 .map(
                   (c) => `
                     <div class="clan-item" data-clan-id="${c.id}">
-                      <div class="clan-item-tag">[${c.tag}]</div>
+                      <div class="clan-item-badge">${clanBadgeIcon(c.badge)}</div>
+                      <div class="clan-item-tag">[${escapeHtml(c.tag)}]</div>
                       <div class="clan-item-info">
                         <div class="clan-item-name">${escapeHtml(c.name)}</div>
                         <div class="clan-item-meta">ур.${c.level} · ${c.members_count} 👥 ${c.is_open ? '🔓' : '🔒'}</div>
@@ -143,6 +152,46 @@ export async function renderClan(container: HTMLElement): Promise<void> {
   };
 
   await render();
+}
+
+function renderBadgePicker(selected: string): string {
+  return `
+    <div class="clan-badge-picker">
+      <div class="clan-badge-picker-title">ЗНАЧОК КЛАНА</div>
+      <div class="clan-badge-options">
+        ${CLAN_BADGES.map((badge) => `
+          <button type="button" class="clan-badge-option ${selected === badge ? 'selected' : ''}"
+                  data-badge="${badge}" aria-pressed="${selected === badge}"
+                  title="${CLAN_BADGE_LABELS[badge]}">
+            ${clanBadgeIcon(badge)}
+            <span>${CLAN_BADGE_LABELS[badge]}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function bindBadgePicker(content: HTMLElement, onUpdate: () => Promise<void>): void {
+  content.querySelectorAll<HTMLButtonElement>('[data-badge]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const badge = button.dataset.badge;
+      if (!badge) return;
+      button.disabled = true;
+      try {
+        await apiFetch('/api/clan/badge', {
+          method: 'POST',
+          body: JSON.stringify({ badge }),
+        });
+        showToast('✅ Значок клана обновлён', 'success');
+        await onUpdate();
+      } catch (e) {
+        const err = e as { message?: string };
+        showToast(err.message ?? 'Ошибка значка', 'error');
+        button.disabled = false;
+      }
+    });
+  });
 }
 
 function openCreateClanModal(onUpdate: () => void): void {

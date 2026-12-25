@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import settings
 from backend.core.constants import (
-    CLAN_DAILY_TASKS, CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
-    CLAN_ROLE_LEVELS, CLAN_SPONSORS,
+    CLAN_BADGES, CLAN_DAILY_TASKS, CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
+    CLAN_ROLE_LEVELS, CLAN_SPONSORS, DEFAULT_CLAN_BADGE,
 )
 from backend.core.logger import setup_logger
 from backend.db.models import (
@@ -56,6 +56,10 @@ def is_plus_active(user: User) -> bool:
     if user.plus_expires_at is None:
         return False
     return user.plus_expires_at > datetime.utcnow()
+
+
+def can_use_clan_badge(clan: Clan, user: User) -> bool:
+    return clan.owner_id == user.id and is_plus_active(user)
 
 
 def get_level_for_xp(xp: int) -> int:
@@ -121,6 +125,7 @@ async def create_clan(
     name: str,
     tag: str,
     description: str | None = None,
+    badge: str = DEFAULT_CLAN_BADGE,
 ) -> ClanResult:
     """
     Создаёт клан.
@@ -140,6 +145,11 @@ async def create_clan(
 
     if not tag.isalpha():
         return ClanResult(ok=False, reason="Тег: только буквы")
+
+    if badge not in CLAN_BADGES:
+        return ClanResult(ok=False, reason="Неизвестный значок клана")
+    if badge != DEFAULT_CLAN_BADGE and not is_plus_active(user):
+        return ClanResult(ok=False, reason="Кастомный значок доступен с активным Indy+")
 
     existing_member = (await session.execute(
         select(ClanMember).where(ClanMember.user_id == user.id)
@@ -175,6 +185,7 @@ async def create_clan(
         name=name,
         tag=tag,
         description=(description or "").strip()[:200] or None,
+        badge=badge,
         level=1,
         xp=0,
         treasury=0,

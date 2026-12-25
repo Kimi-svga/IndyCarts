@@ -24,7 +24,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 - **Cards and collection:** seven rarities, drops, merging, crafting, limited editions, and collection progress.
 - **Market and trading:** live prices, price history, player trades, and auctions.
 - **PvP:** monthly seasons, Elo rating, card or coin stakes, and season rewards.
-- **Clans:** Constructor's Cup, clan treasury, invites, and leaderboards.
+- **Clans:** Constructor's Cup, clan treasury, invites, leaderboards, Visual Merge clan management, and Indy+ owner badges.
 - **P4/9 Bank:** loans, refinancing, early repayment, and a trust score.
 - **Winter event:** advent calendar, winter shop, and snowflake rewards.
 - **Indy+:** monthly and annual subscriptions with a discount, a daily case, exclusive rewards, and a daily snowflake bonus for subscribers.

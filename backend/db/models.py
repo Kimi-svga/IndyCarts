@@ -723,6 +723,12 @@ class Clan(Base):
     name: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
     tag: Mapped[str] = mapped_column(String(4), unique=True, nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    badge: Mapped[str] = mapped_column(
+        String(32),
+        default="shield",
+        server_default="shield",
+        nullable=False,
+    )
 
     level: Mapped[int] = mapped_column(Integer, default=1, index=True)
     xp: Mapped[int] = mapped_column(BigInteger, default=0, index=True)
