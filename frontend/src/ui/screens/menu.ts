@@ -106,6 +106,12 @@ export function renderMenu(
       </button>
     </div>
 
+    <div class="design-credit">
+      <span class="credit-line"></span>
+      <span class="credit-text">Design by <b>Expo</b></span>
+      <span class="credit-line"></span>
+    </div>
+
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-screen]').forEach((button) => {

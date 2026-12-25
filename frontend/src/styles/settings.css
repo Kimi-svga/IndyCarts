@@ -73,6 +73,7 @@
 .setting-option {
   flex: 1;
   min-width: 60px;
+  min-height: 44px;
   padding: 10px 12px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -93,7 +94,7 @@
 .setting-option.active {
   background: var(--accent-soft, rgba(225, 6, 0, 0.15));
   border-color: var(--accent, #e10600);
-  color: var(--accent, #e10600);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -104,8 +105,8 @@
 }
 
 .accent-dot {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.15);
   cursor: pointer;

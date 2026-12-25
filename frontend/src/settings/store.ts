@@ -39,13 +39,13 @@ export const DEFAULT_SETTINGS: Settings = {
   winter: 'off',
 };
 
-export const ACCENTS: Record<Accent, { color: string; hover: string; soft: string; label: string }> = {
-  red:    { color: '#e10600', hover: '#ff1801', soft: 'rgba(225, 6, 0, 0.15)',    label: '🔴 Красный' },
-  blue:   { color: '#3b82f6', hover: '#60a5fa', soft: 'rgba(59, 130, 246, 0.15)', label: '🔵 Синий' },
-  green:  { color: '#22c55e', hover: '#4ade80', soft: 'rgba(34, 197, 94, 0.15)',  label: '🟢 Зелёный' },
-  orange: { color: '#f97316', hover: '#fb923c', soft: 'rgba(249, 115, 22, 0.15)', label: '🟠 Оранжевый' },
-  purple: { color: '#8b5cf6', hover: '#a78bfa', soft: 'rgba(139, 92, 246, 0.15)', label: '🟣 Фиолетовый' },
-  gold:   { color: '#d4a017', hover: '#eab308', soft: 'rgba(212, 160, 23, 0.15)', label: '🟡 Золотой' },
+export const ACCENTS: Record<Accent, { color: string; hover: string; soft: string; text: string; label: string }> = {
+  red:    { color: '#e10600', hover: '#ff1801', soft: 'rgba(225, 6, 0, 0.15)',    text: '#b91c1c', label: '🔴 Красный' },
+  blue:   { color: '#3b82f6', hover: '#60a5fa', soft: 'rgba(59, 130, 246, 0.15)', text: '#1d4ed8', label: '🔵 Синий' },
+  green:  { color: '#22c55e', hover: '#4ade80', soft: 'rgba(34, 197, 94, 0.15)',  text: '#15803d', label: '🟢 Зелёный' },
+  orange: { color: '#f97316', hover: '#fb923c', soft: 'rgba(249, 115, 22, 0.15)', text: '#c2410c', label: '🟠 Оранжевый' },
+  purple: { color: '#8b5cf6', hover: '#a78bfa', soft: 'rgba(139, 92, 246, 0.15)', text: '#6d28d9', label: '🟣 Фиолетовый' },
+  gold:   { color: '#d4a017', hover: '#eab308', soft: 'rgba(212, 160, 23, 0.15)', text: '#a16207', label: '🟡 Золотой' },
 };
 
 export const THEME_PRESETS: Record<ThemePreset, { label: string; color: string; secondary: string }> = {
@@ -108,6 +108,7 @@ export function applySettings(s: Settings): void {
   const preset = THEME_PRESETS[s.preset] || THEME_PRESETS.default;
   let activeAccent = accent.color;
   let activeHover = accent.hover;
+  let activeText = accent.text;
 
   root.style.setProperty('--accent', accent.color);
   root.style.setProperty('--accent-hover', accent.hover);
@@ -168,12 +169,14 @@ export function applySettings(s: Settings): void {
     if (theme === 'light') {
       activeAccent = '#2c7fb8';
       activeHover = '#4aa8e0';
+      activeText = '#1f5f8b';
       root.style.setProperty('--accent', activeAccent);
       root.style.setProperty('--accent-hover', activeHover);
       root.style.setProperty('--accent-soft', 'rgba(44, 127, 184, 0.12)');
     } else {
       activeAccent = '#4aa8e0';
       activeHover = '#7fc8f0';
+      activeText = activeHover;
       root.style.setProperty('--accent', activeAccent);
       root.style.setProperty('--accent-hover', activeHover);
       root.style.setProperty('--accent-soft', 'rgba(74, 168, 224, 0.15)');
@@ -182,6 +185,7 @@ export function applySettings(s: Settings): void {
     document.body.classList.remove('winter');
   }
 
+  root.style.setProperty('--accent-text', theme === 'dark' ? activeHover : activeText);
   root.style.setProperty('--accent-gradient', `linear-gradient(135deg, ${activeAccent}, ${activeHover})`);
 
   // Telegram colors

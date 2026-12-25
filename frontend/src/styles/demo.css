@@ -449,8 +449,8 @@ body.winter .hdr-word span {
 }
 
 .back-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -620,8 +620,10 @@ body.winter .hdr-word span {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 4px 8px;
+  min-height: 48px;
+  padding: 6px 8px;
   border: none;
   background: none;
   color: var(--text-mute);
@@ -632,9 +634,13 @@ body.winter .hdr-word span {
 }
 
 .app-bottom-nav.bottom-nav .nav-item.active {
-  color: var(--accent);
+  color: var(--text);
   background: var(--accent-soft);
   border-radius: 12px;
+}
+
+.app-bottom-nav.bottom-nav .nav-item.active .nav-icon {
+  color: var(--accent-text);
 }
 
 .app-bottom-nav.bottom-nav .nav-item:active {
@@ -666,7 +672,7 @@ body.winter .hdr-word span {
   letter-spacing: 1.5px;
   color: var(--text-mute);
   text-transform: uppercase;
-  opacity: 0.5;
+  opacity: 0.65;
   background: transparent;
 }
 
