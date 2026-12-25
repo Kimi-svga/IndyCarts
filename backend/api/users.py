@@ -3,12 +3,38 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.config import settings
 from backend.db.models import AdminRole, Card, Clan, ClanMember, Friend, User, UserCard
 from backend.db.session import AsyncSessionLocal
 from backend.api.common import get_current_user
+from backend.services.clan import can_use_clan_badge
 
 router = APIRouter(prefix="/api", tags=["api"])
+
+
+async def _get_clan_profile(session: AsyncSession, user: User) -> dict | None:
+    member = (await session.execute(
+        select(ClanMember).where(ClanMember.user_id == user.id)
+    )).scalar_one_or_none()
+    if member is None:
+        return None
+
+    clan = await session.get(Clan, member.clan_id)
+    if clan is None or not clan.is_active:
+        return None
+
+    can_display_badge = can_use_clan_badge(clan, user)
+    return {
+        "id": clan.id,
+        "name": clan.name,
+        "tag": clan.tag,
+        "level": clan.level,
+        "role": member.role,
+        "badge": clan.badge if can_display_badge else None,
+        "is_owner": clan.owner_id == user.id,
+        "can_display_badge": can_display_badge,
+    }
 
 
 @router.get("/me")
@@ -45,6 +71,8 @@ async def get_me(user: User = Depends(get_current_user)):
         if admin_role:
             badges.append("admin")
 
+        clan_profile = await _get_clan_profile(session, user)
+
     return {
         "telegram_id": user.telegram_id,
         "username": user.username,
@@ -64,6 +92,7 @@ async def get_me(user: User = Depends(get_current_user)):
         "badges": badges,
         "custom_title": user.custom_title,
         "snowflakes": user.snowflakes,
+        "clan": clan_profile,
 
     }
 
@@ -80,14 +109,7 @@ async def get_player_profile(username: str, user: User = Depends(get_current_use
         cards_count = (await session.execute(select(func.count(UserCard.id)).where(UserCard.user_id == target.id))).scalar() or 0
         collection_value = (await session.execute(select(func.sum(Card.current_price)).join(UserCard, UserCard.card_id == Card.id).where(UserCard.user_id == target.id))).scalar() or 0
 
-        clan_row = (await session.execute(
-            select(Clan, ClanMember).join(ClanMember, ClanMember.clan_id == Clan.id).where(ClanMember.user_id == target.id)
-        )).first()
-
-        clan_data = None
-        if clan_row:
-            c, m = clan_row
-            clan_data = {"tag": c.tag, "name": c.name, "level": c.level, "role": m.role}
+        clan_data = await _get_clan_profile(session, target)
 
         is_friend = (await session.execute(
             select(Friend).where(Friend.user_id == user.id, Friend.friend_id == target.id)

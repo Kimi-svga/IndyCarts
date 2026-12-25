@@ -316,6 +316,8 @@ CLAN_FREE_CREATION_LIMIT = 5
 CLAN_TOP_LIMIT = 10
 
 CLAN_ROLES = ["leader", "officer", "member"]
+CLAN_BADGES = ("shield", "flame", "swords", "crosshair", "skull", "star", "crown", "zap")
+DEFAULT_CLAN_BADGE = "shield"
 
 CLAN_ROLE_LEVELS = {
     "leader": 100,

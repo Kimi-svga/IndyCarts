@@ -22,7 +22,7 @@ import { Router } from '@/ui/router';
 import { createHeader } from '@/ui/components/header';
 import { createBottomNav, updateBottomNav } from '@/ui/components/bottom-nav';
 import { renderMenu } from '@/ui/screens/menu';
-import { renderProfile } from '@/ui/screens/profile';
+import { renderProfile, type ProfileClan } from '@/ui/screens/profile';
 import { renderCollection } from '@/ui/screens/collection';
 import { renderDrop } from '@/ui/screens/drop';
 import { renderDropX10Screen } from '@/ui/screens/drop-x10';
@@ -61,6 +61,7 @@ interface MeData {
   snowflakes: number;
   badges?: string[];
   custom_title?: string | null;
+  clan?: ProfileClan | null;
 }
 
 const app = document.getElementById('app');

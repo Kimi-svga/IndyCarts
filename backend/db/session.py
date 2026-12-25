@@ -1,5 +1,7 @@
 """Подключение к базе данных. SQLAlchemy 2.0 (async) + asyncpg."""
 
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -27,6 +29,18 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         from backend.db.models import Base
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_ensure_clan_badge_column)
+
+
+def _ensure_clan_badge_column(sync_conn: Connection) -> None:
+    inspector = inspect(sync_conn)
+    if "clans" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("clans")}
+    if "badge" not in columns:
+        sync_conn.execute(text(
+            "ALTER TABLE clans ADD COLUMN badge VARCHAR(32) NOT NULL DEFAULT 'shield'"
+        ))
 
 
 async def close_db() -> None:

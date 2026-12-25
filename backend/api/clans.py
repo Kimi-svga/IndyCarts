@@ -6,6 +6,8 @@ from sqlalchemy import func, select
 from backend.db.models import User
 from backend.db.session import AsyncSessionLocal
 from backend.api.common import get_current_user
+from backend.core.constants import CLAN_BADGES, DEFAULT_CLAN_BADGE
+from backend.services.clan import can_use_clan_badge
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -13,6 +15,11 @@ router = APIRouter(prefix="/api", tags=["api"])
 class ClanCreateRequest(BaseModel):
     name: str
     tag: str
+    badge: str = DEFAULT_CLAN_BADGE
+
+
+class ClanBadgeRequest(BaseModel):
+    badge: str
 
 
 class ClanJoinRequest(BaseModel):
@@ -52,6 +59,9 @@ async def clan_my(user: User = Depends(get_current_user)):
             "members_count": count,
             "is_open": clan.is_open,
             "owner": owner.username if owner else "?",
+            "badge": clan.badge,
+            "is_owner": clan.owner_id == user.id,
+            "can_customize_badge": can_use_clan_badge(clan, user),
         },
         "role": member.role,
     }
@@ -82,6 +92,7 @@ async def clan_list(user: User = Depends(get_current_user)):
                 "members_count": count,
                 "is_open": c.is_open,
                 "owner": owner.username if owner else "?",
+                "badge": c.badge,
             })
 
     return result
@@ -99,12 +110,55 @@ async def clan_create(
         if user_row is None:
             raise HTTPException(404, "User not found")
 
-        result = await create_clan(session, user_row, payload.name, payload.tag, None)
+        result = await create_clan(
+            session,
+            user_row,
+            payload.name,
+            payload.tag,
+            None,
+            badge=payload.badge,
+        )
 
         if not result.ok:
             raise HTTPException(400, result.reason)
 
         return {"ok": True, "clan_id": result.clan_id}
+
+
+@router.post("/clan/badge")
+async def clan_change_badge(
+    payload: ClanBadgeRequest,
+    user: User = Depends(get_current_user),
+):
+    from backend.db.models import Clan, ClanMember
+
+    if payload.badge not in CLAN_BADGES:
+        raise HTTPException(400, "Неизвестный значок клана")
+
+    async with AsyncSessionLocal() as session:
+        user_row = await session.get(User, user.id)
+        if user_row is None:
+            raise HTTPException(404, "User not found")
+
+        member = (await session.execute(
+            select(ClanMember).where(ClanMember.user_id == user_row.id)
+        )).scalar_one_or_none()
+        if member is None:
+            raise HTTPException(403, "Ты не состоишь в клане")
+
+        clan = (await session.execute(
+            select(Clan).where(Clan.id == member.clan_id).with_for_update()
+        )).scalar_one_or_none()
+        if clan is None or clan.owner_id != user_row.id:
+            raise HTTPException(403, "Только владелец клана может менять значок")
+        if not can_use_clan_badge(clan, user_row):
+            raise HTTPException(403, "Для значка нужен активный Indy+")
+
+        clan.badge = payload.badge
+        await session.commit()
+        badge = clan.badge
+
+    return {"ok": True, "badge": badge}
 
 
 @router.post("/clan/join")

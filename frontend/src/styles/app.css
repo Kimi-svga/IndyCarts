@@ -1308,6 +1308,69 @@
 
 .clan-role { font-size: 13px; color: var(--text-dim); }
 
+.clan-hero-badge,
+.clan-item-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.clan-hero-badge { margin-bottom: 8px; }
+.clan-item-badge { flex-shrink: 0; }
+
+.clan-badge-picker {
+  margin-top: 14px;
+  text-align: left;
+}
+
+.clan-badge-picker-title {
+  margin-bottom: 8px;
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.clan-badge-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.clan-badge-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  color: var(--text-dim);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.clan-badge-option.selected {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.clan-badge-hint {
+  margin-top: 10px;
+  color: var(--text-mute);
+  font-size: 11px;
+}
+
+.sub-card-title iconify-icon {
+  margin-right: 6px;
+  color: var(--accent);
+  vertical-align: middle;
+}
+
 .clan-actions {
   display: flex;
   flex-direction: column;
