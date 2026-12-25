@@ -56,6 +56,9 @@ export class SettingsModal {
 
   private set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.settings[key] = value;
+    if (key === 'preset') {
+      this.settings.accent = THEME_PRESETS[value as ThemePreset].accent;
+    }
     saveSettings(this.settings);
     applySettings(this.settings);
     this.onUpdate(this.settings);
@@ -94,12 +97,13 @@ export class SettingsModal {
       </div>
 
       <div class="setting-group">
-        <div class="setting-label">Градиент и стекло</div>
+        <div class="setting-label">Арт-тема</div>
         <div class="setting-options">
           ${(Object.keys(THEME_PRESETS) as ThemePreset[]).map((preset) =>
             this.option('preset', preset, THEME_PRESETS[preset].label),
           ).join('')}
         </div>
+        <div class="theme-preset-description">${(THEME_PRESETS[s.preset] || THEME_PRESETS.default).description}</div>
       </div>
 
       <div class="setting-group">
@@ -134,15 +138,6 @@ export class SettingsModal {
         <div class="setting-options">
           ${this.option('animations', 'on', 'Вкл')}
           ${this.option('animations', 'off', 'Выкл')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">Фон (тёмная тема)</div>
-        <div class="setting-options">
-          ${this.option('background', 'asphalt', 'Асфальт')}
-          ${this.option('background', 'coal', 'Уголь')}
-          ${this.option('background', 'graphite', 'Графит')}
         </div>
       </div>
 

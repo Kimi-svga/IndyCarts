@@ -98,6 +98,14 @@
   font-weight: 600;
 }
 
+.theme-preset-description {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .accent-options {
   display: flex;
   gap: 10px;
