@@ -192,33 +192,93 @@
   text-align: center;
 }
 
-.racing-touch {
+.racing-touch-controls {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: minmax(104px, 0.85fr) minmax(0, 1.15fr);
+  gap: 14px;
+  align-items: end;
 }
 
-.racing-touch button {
-  min-height: 48px;
-  color: var(--text);
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 22px;
+.racing-steering {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-height: 116px;
+  outline: none;
   touch-action: none;
   user-select: none;
 }
 
-.racing-touch button:active {
-  color: var(--bg);
-  background: var(--accent);
+.racing-steering:focus-visible {
+  border-radius: 14px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
-.racing-touch button[data-control="handbrake"] {
+.racing-steering-wheel {
+  display: block;
+  width: 88px;
+  height: 88px;
+  filter: drop-shadow(0 5px 8px rgb(0 0 0 / 35%));
+  transition: transform 40ms linear;
+  will-change: transform;
+}
+
+.racing-control-caption {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.racing-pedals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.racing-pedal {
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 6px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  cursor: pointer;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+
+.racing-pedal span {
+  pointer-events: none;
+}
+
+.racing-pedal-gas {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.racing-pedal-brake {
+  background: color-mix(in srgb, var(--red) 22%, var(--bg-2));
+}
+
+.racing-pedal-drift {
+  grid-column: 1 / -1;
+  min-height: 42px;
+}
+
+.racing-pedal:active,
+.racing-pedal.pressed {
+  transform: scale(0.97);
+  filter: brightness(1.2);
 }
 
 .racing-game-tools {
@@ -339,6 +399,7 @@ body.racing-fullscreen-active {
 }
 
 .racing-beta.racing-fullscreen-active .racing-game {
+  position: relative;
   flex: 1;
   gap: 6px;
   min-height: 0;
@@ -363,12 +424,35 @@ body.racing-fullscreen-active {
   border-radius: 6px;
 }
 
-.racing-beta.racing-fullscreen-active .racing-touch {
-  flex-shrink: 0;
+.racing-beta.racing-fullscreen-active .racing-touch-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  left: 12px;
+  z-index: 3;
+  pointer-events: none;
 }
 
-.racing-beta.racing-fullscreen-active .racing-touch button {
-  min-height: 42px;
+.racing-beta.racing-fullscreen-active .racing-steering,
+.racing-beta.racing-fullscreen-active .racing-pedals {
+  pointer-events: auto;
+}
+
+.racing-beta.racing-fullscreen-active .racing-steering {
+  min-height: 92px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-steering-wheel {
+  width: 72px;
+  height: 72px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-pedal {
+  min-height: 48px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-pedal-drift {
+  min-height: 36px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-game-tools,

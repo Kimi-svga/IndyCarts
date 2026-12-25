@@ -13,3 +13,17 @@ Included files:
 - models/Textures/colormap.png
 
 No audio assets are included. Vehicle meshes are generated originally in code.
+
+## Poly Haven asphalt
+
+The following 1K PBR maps are from Poly Haven's Asphalt 02:
+https://polyhaven.com/a/asphalt_02
+
+- textures/asphalt_02_diff_1k.jpg
+- textures/asphalt_02_nor_gl_1k.jpg
+- textures/asphalt_02_rough_1k.jpg
+
+Poly Haven licenses its assets under CC0:
+https://polyhaven.com/license
+
+No audio assets are included from this pack.

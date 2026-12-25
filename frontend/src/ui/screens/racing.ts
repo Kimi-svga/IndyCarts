@@ -19,6 +19,7 @@ import {
 } from '../racing/logic';
 import type { RacingScene as RacingSceneType } from '../racing/scene';
 import { RacingFullscreenController } from '../racing/fullscreen';
+import { RacingTouchControls } from '../racing/touch-controls';
 
 const BOT_COUNT = 3;
 
@@ -40,7 +41,7 @@ export function renderRacing(container: HTMLElement): () => void {
         </select>
       </label>
       <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">2.5D beta. WASD / gamepad / touch. Space — drift, R — сброс +3с. Для телефона: полный экран и альбомная ориентация.</div>
+      <div class="racing-hint">2.5D beta. WASD / gamepad. На телефоне: руль слева, газ/тормоз/DRIFT справа. Space — drift, R — сброс +3с. Полный экран и альбомная ориентация.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
@@ -53,12 +54,20 @@ export function renderRacing(container: HTMLElement): () => void {
       </div>
       <canvas class="racing-canvas" width="${RACING_WIDTH}" height="${RACING_HEIGHT}" tabindex="0" aria-label="Гоночная трасса"></canvas>
       <div class="racing-orientation-hint">Поверни телефон горизонтально для лучшего обзора</div>
-      <div class="racing-touch" aria-label="Touch управление">
-        <button type="button" data-control="left" aria-label="Влево">←</button>
-        <button type="button" data-control="forward" aria-label="Газ">↑</button>
-        <button type="button" data-control="backward" aria-label="Тормоз">↓</button>
-        <button type="button" data-control="right" aria-label="Вправо">→</button>
-        <button type="button" data-control="handbrake" aria-label="Drift">DRIFT</button>
+      <div class="racing-touch-controls">
+        <div class="racing-steering" data-role="steering" role="slider" aria-label="Руль" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" tabindex="0">
+          <svg class="racing-steering-wheel" data-role="steering-wheel" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="42" fill="#151515" stroke="#4a4a4a" stroke-width="8" />
+            <path d="M50 50 L17 34 M50 50 L83 34 M50 50 L50 91" fill="none" stroke="#777" stroke-width="7" stroke-linecap="round" />
+            <circle cx="50" cy="50" r="13" fill="#e10600" />
+          </svg>
+          <span class="racing-control-caption">РУЛЬ</span>
+        </div>
+        <div class="racing-pedals" aria-label="Педали">
+          <button class="racing-pedal racing-pedal-brake" type="button" data-control="backward" aria-label="Тормоз" aria-pressed="false"><span>ТОРМОЗ</span></button>
+          <button class="racing-pedal racing-pedal-gas" type="button" data-control="forward" aria-label="Газ" aria-pressed="false"><span>ГАЗ</span></button>
+          <button class="racing-pedal racing-pedal-drift" type="button" data-control="handbrake" aria-label="Drift" aria-pressed="false"><span>DRIFT</span></button>
+        </div>
       </div>
       <div class="racing-game-tools">
         <button class="racing-fullscreen" type="button" aria-pressed="false">ПОЛНЫЙ ЭКРАН</button>
@@ -106,6 +115,8 @@ export function renderRacing(container: HTMLElement): () => void {
     right: false,
     handbrake: false,
   };
+
+  const touchControls = new RacingTouchControls(root);
 
   const fullscreen = new RacingFullscreenController(root, (active) => {
     fullscreenButton.textContent = active ? 'ВЫХОД' : 'ПОЛНЫЙ ЭКРАН';
@@ -192,6 +203,7 @@ export function renderRacing(container: HTMLElement): () => void {
     running = false;
     stopAnimation();
     resetInput();
+    touchControls.dispose();
     scene?.dispose();
     scene = null;
     fullscreen.dispose();
@@ -206,6 +218,7 @@ export function renderRacing(container: HTMLElement): () => void {
     scene?.dispose();
     scene = null;
     resetInput();
+    touchControls.reset();
     race = null;
     bots = [];
     botFinishTimes.clear();
@@ -244,6 +257,7 @@ export function renderRacing(container: HTMLElement): () => void {
     if (!race) return;
     running = false;
     void fullscreen.exit();
+    touchControls.reset();
     stopAnimation();
     const finalTime = elapsed + race.penaltySeconds;
     const position = 1 + bots.filter((bot) => {
@@ -281,7 +295,16 @@ export function renderRacing(container: HTMLElement): () => void {
   };
 
   const getControls = (): RaceInput => {
-    const controls = { ...input };
+    const touch = touchControls.getInput();
+    const controls = {
+      ...input,
+      forward: input.forward || touch.forward,
+      backward: input.backward || touch.backward,
+      left: input.left || touch.steer < -0.08,
+      right: input.right || touch.steer > 0.08,
+      handbrake: input.handbrake || touch.handbrake,
+      steer: touch.steer,
+    };
     const gamepad = Array.from(navigator.getGamepads?.() ?? [])
       .find((item) => item?.connected);
     if (!gamepad) return controls;
@@ -340,6 +363,7 @@ export function renderRacing(container: HTMLElement): () => void {
     starting = true;
     stopAnimation();
     resetInput();
+    touchControls.reset();
     scene?.dispose();
     scene = null;
     race = createRaceState(selectedCar, selectedTrack, RACE_LAPS, 0);
@@ -391,7 +415,7 @@ export function renderRacing(container: HTMLElement): () => void {
     else void fullscreen.enter();
   });
 
-  const keyMap: Record<string, keyof RaceInput> = {
+  const keyMap: Record<string, keyof typeof input> = {
     ArrowUp: 'forward',
     KeyW: 'forward',
     ArrowDown: 'backward',
@@ -424,24 +448,6 @@ export function renderRacing(container: HTMLElement): () => void {
 
   canvas.addEventListener('blur', resetInput);
   canvas.addEventListener('pointerdown', () => canvas.focus());
-
-  root.querySelectorAll<HTMLButtonElement>('[data-control]').forEach((button) => {
-    const control = button.dataset.control;
-    if (control !== 'forward' && control !== 'backward' && control !== 'left'
-      && control !== 'right' && control !== 'handbrake') return;
-
-    const release = () => {
-      input[control] = false;
-    };
-
-    button.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      input[control] = true;
-    });
-    button.addEventListener('pointerup', release);
-    button.addEventListener('pointercancel', release);
-    button.addEventListener('pointerleave', release);
-  });
 
   return cleanup;
 }

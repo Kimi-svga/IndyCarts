@@ -31,6 +31,7 @@ export interface RaceInput {
   readonly left: boolean;
   readonly right: boolean;
   readonly handbrake: boolean;
+  readonly steer?: number;
 }
 
 export interface RaceState {
@@ -220,7 +221,9 @@ export function updateRace(
   if (input.backward && forwardSpeed > 0 && nextForward < 0) nextForward = 0;
   nextForward = clamp(nextForward, -state.car.maxSpeed * 0.35, state.car.maxSpeed);
 
-  const steering = Number(input.right) - Number(input.left);
+  const steering = input.steer === undefined || input.steer === 0
+    ? Number(input.right) - Number(input.left)
+    : clamp(input.steer, -1, 1);
   const steerAngle = steering * state.car.maxSteerAngle
     / (1 + Math.abs(forwardSpeed) / STEERING_SPEED_REFERENCE);
   const handbrakeSteer = input.handbrake ? 1.25 : 1;
