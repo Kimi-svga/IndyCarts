@@ -49,7 +49,7 @@
 .app-header-btn:active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .app-header-badge {

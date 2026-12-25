@@ -6,19 +6,20 @@
   --accent: #e10600;
   --accent-hover: #ff1801;
   --accent-soft: rgba(225, 6, 0, 0.15);
+  --accent-text: #ff1801;
   --accent-gradient: linear-gradient(135deg, #e10600, #ff1801);
-  --bg-gradient: linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, var(--accent)) 0%, var(--bg) 52%, color-mix(in srgb, var(--bg) 88%, var(--blue)) 100%);
-  --glass-bg: color-mix(in srgb, var(--bg) 72%, transparent);
-  --glass-border: color-mix(in srgb, var(--accent) 35%, transparent);
-  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
-  --bg: #0a0a0a;
-  --bg-2: #141416;
-  --bg-3: #1a1a1c;
-  --text: #fafafa;
-  --text-dim: #a0a0a0;
-  --text-mute: #666;
-  --line: #262626;
-  --line-2: #333;
+  --bg-gradient: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 58%);
+  --glass-bg: color-mix(in srgb, var(--bg-2) 88%, transparent);
+  --glass-border: color-mix(in srgb, var(--text) 12%, transparent);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  --bg: #101114;
+  --bg-2: #17191e;
+  --bg-3: #1d2026;
+  --text: #f5f7fb;
+  --text-dim: #a7adb8;
+  --text-mute: #8a929e;
+  --line: #2a2e36;
+  --line-2: #363b45;
   --gold: #d4a017;
   --green: #28c840;
   --blue: #3b82f6;
@@ -36,7 +37,9 @@
   --font-body: 'Onest', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, monospace;
   --font-size-base: 15px;
-  --transition: 0.15s ease;
+  --transition: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --screen-enter-duration: 180ms;
+  --screen-enter-ease: cubic-bezier(0.2, 0, 0, 1);
   --term-bg: #1c1c1e;
   --term-prompt: #28c840;
   --term-text: #e4e4e7;
@@ -45,14 +48,15 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #fafafa;
+  --accent-text: var(--accent);
+  --bg: #f6f7f9;
   --bg-2: #ffffff;
-  --bg-3: #f0f0f0;
-  --text: #0a0a0a;
-  --text-dim: #555;
-  --text-mute: #999;
-  --line: #e5e5e5;
-  --line-2: #d0d0d0;
+  --bg-3: #eef0f3;
+  --text: #111418;
+  --text-dim: #59616d;
+  --text-mute: #626b77;
+  --line: #e1e5ea;
+  --line-2: #cbd2db;
 }
 
 * {
@@ -106,8 +110,30 @@ iconify-icon {
   background: color-mix(in srgb, var(--text) 25%, transparent);
 }
 
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--accent-text); text-decoration: none; }
 a:active { color: var(--accent-hover); }
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
 
 ::selection {
   background: var(--accent-soft);

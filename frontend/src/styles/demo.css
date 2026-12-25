@@ -32,17 +32,17 @@ body {
   display: block;
   flex: none;
   padding: 0 0 100px;
-  animation: demo-screen-in 0.3s ease;
+  animation: demo-screen-in var(--screen-enter-duration) var(--screen-enter-ease) both;
 }
 
 @keyframes demo-screen-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0);
   }
 }
 
@@ -250,7 +250,7 @@ body.winter .hdr-word span {
 .t-4x1 { grid-column: span 4; grid-row: span 1; }
 
 .tile-drop {
-  background: linear-gradient(145deg, var(--bg-2), var(--bg-3));
+  background: var(--bg-2);
   padding: 16px;
 }
 
@@ -321,7 +321,7 @@ body.winter .hdr-word span {
 }
 
 .tile-balance {
-  background: linear-gradient(135deg, var(--bg-2), var(--bg-3));
+  background: var(--bg-2);
 }
 
 .tb-main {
@@ -449,8 +449,8 @@ body.winter .hdr-word span {
 }
 
 .back-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -605,12 +605,12 @@ body.winter .hdr-word span {
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   background: var(--bg-2);
   background: var(--glass-bg);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
   border: 1px solid var(--glass-border);
   border-bottom: none;
-  border-radius: 20px 20px 0 0;
-  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 18px 18px 0 0;
+  box-shadow: var(--glass-shadow);
   z-index: 100;
   flex-shrink: 0;
 }
@@ -620,21 +620,27 @@ body.winter .hdr-word span {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 4px 8px;
+  min-height: 48px;
+  padding: 6px 8px;
   border: none;
   background: none;
   color: var(--text-mute);
   cursor: pointer;
   font-family: inherit;
-  transition: color var(--transition);
+  touch-action: manipulation;
+  transition: color var(--transition), background-color var(--transition), transform var(--transition);
 }
 
 .app-bottom-nav.bottom-nav .nav-item.active {
-  color: #fff;
-  background: var(--accent-gradient);
+  color: var(--text);
+  background: var(--accent-soft);
   border-radius: 12px;
-  box-shadow: 0 4px 16px var(--accent-soft);
+}
+
+.app-bottom-nav.bottom-nav .nav-item.active .nav-icon {
+  color: var(--accent-text);
 }
 
 .app-bottom-nav.bottom-nav .nav-item:active {
@@ -642,11 +648,11 @@ body.winter .hdr-word span {
 }
 
 .app-bottom-nav.bottom-nav .nav-label {
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* Credit */
@@ -666,7 +672,7 @@ body.winter .hdr-word span {
   letter-spacing: 1.5px;
   color: var(--text-mute);
   text-transform: uppercase;
-  opacity: 0.5;
+  opacity: 0.65;
   background: transparent;
 }
 
@@ -688,7 +694,7 @@ body.winter .hdr-word span {
   position: fixed;
   top: 70px;
   left: 50%;
-  transform: translateX(-50%) translateY(-20px);
+  transform: translateX(-50%) translateY(-8px);
   background: var(--bg-3);
   border: 1px solid var(--line-2);
   border-radius: 10px;
@@ -699,7 +705,7 @@ body.winter .hdr-word span {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
   z-index: 9999;
   opacity: 0;
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 160ms var(--screen-enter-ease), transform 160ms var(--screen-enter-ease);
   pointer-events: none;
   max-width: 90vw;
   text-align: center;
@@ -881,5 +887,38 @@ body.winter .hdr-word span {
 
   .tb-main {
     font-size: 16px;
+  }
+}
+
+.hero-time,
+.td-label,
+.tb-label,
+.td-sub,
+.tf-time,
+.sub-card-title,
+.sub-content .info-card-title {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hero-time {
+  font-size: 11px;
+}
+
+.td-label,
+.tb-label,
+.sub-card-title,
+.sub-content .info-card-title {
+  font-size: 10px;
+}
+
+html[data-animations="off"] .screen {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: none;
   }
 }

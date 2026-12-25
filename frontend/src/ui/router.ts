@@ -108,7 +108,7 @@ export class Router {
       screenEl.appendChild(content);
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.container.scrollTop = 0;
   }
 
   getCurrent(): ScreenName | null {
