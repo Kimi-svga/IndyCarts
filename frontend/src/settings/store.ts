@@ -75,9 +75,9 @@ export const RADII: Record<Radius, { radius: string; sm: string; lg: string }> =
 };
 
 export const BACKGROUNDS: Record<Background, { bg: string; bg2: string; bg3: string }> = {
-  asphalt:  { bg: '#0a0a0a', bg2: '#141416', bg3: '#1a1a1c' },
-  coal:     { bg: '#050505', bg2: '#0d0d0d', bg3: '#141414' },
-  graphite: { bg: '#111214', bg2: '#181a1d', bg3: '#1f2125' },
+  asphalt:  { bg: '#101114', bg2: '#17191e', bg3: '#1d2026' },
+  coal:     { bg: '#0c0d10', bg2: '#141519', bg3: '#1a1c21' },
+  graphite: { bg: '#14161a', bg2: '#1b1e24', bg3: '#22262d' },
 };
 
 const STORAGE_KEY = 'vm_settings';
@@ -114,10 +114,10 @@ export function applySettings(s: Settings): void {
   root.style.setProperty('--accent-soft', accent.soft);
   root.style.setProperty(
     '--bg-gradient',
-    `linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, ${preset.color}) 0%, var(--bg) 52%, color-mix(in srgb, var(--bg) 88%, ${preset.secondary}) 100%)`,
+    `radial-gradient(ellipse at 50% -10%, color-mix(in srgb, ${preset.color} 10%, transparent) 0%, transparent 58%), radial-gradient(ellipse at 100% 100%, color-mix(in srgb, ${preset.secondary} 5%, transparent) 0%, transparent 50%)`,
   );
-  root.style.setProperty('--glass-bg', 'color-mix(in srgb, var(--bg) 72%, transparent)');
-  root.style.setProperty('--glass-border', `color-mix(in srgb, ${preset.color} 35%, transparent)`);
+  root.style.setProperty('--glass-bg', 'color-mix(in srgb, var(--bg-2) 88%, transparent)');
+  root.style.setProperty('--glass-border', 'color-mix(in srgb, var(--text) 12%, transparent)');
 
   let theme: 'dark' | 'light' = 'dark';
   if (s.theme === 'system') {
@@ -188,7 +188,7 @@ export function applySettings(s: Settings): void {
   if (window.Telegram?.WebApp) {
     try {
       window.Telegram.WebApp.setHeaderColor(activeAccent);
-      window.Telegram.WebApp.setBackgroundColor(theme === 'dark' ? '#0a0a0a' : '#fafafa');
+      window.Telegram.WebApp.setBackgroundColor(theme === 'dark' ? '#101114' : '#f6f7f9');
     } catch {
       // ignore
     }

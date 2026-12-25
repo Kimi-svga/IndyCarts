@@ -88,7 +88,6 @@ export function renderMenu(
         <iconify-icon icon="lucide:shopping-bag" class="tt-icon" width="20" height="20"></iconify-icon>
         <div>
           <div class="tt-label">Магазин</div>
-          <div class="tt-value">→</div>
         </div>
       </button>
 
@@ -107,11 +106,6 @@ export function renderMenu(
       </button>
     </div>
 
-    <div class="design-credit">
-      <span class="credit-line"></span>
-      <span class="credit-text">Design by <b>Expo</b></span>
-      <span class="credit-line"></span>
-    </div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-screen]').forEach((button) => {
@@ -124,10 +118,10 @@ export function renderMenu(
 
 function getGreeting(): string {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return 'ДОБРОЕ УТРО';
-  if (hour >= 12 && hour < 18) return 'ДОБРЫЙ ДЕНЬ';
-  if (hour >= 18 && hour < 23) return 'ДОБРЫЙ ВЕЧЕР';
-  return 'ДОБРОЙ НОЧИ';
+  if (hour >= 5 && hour < 12) return 'Доброе утро';
+  if (hour >= 12 && hour < 18) return 'Добрый день';
+  if (hour >= 18 && hour < 23) return 'Добрый вечер';
+  return 'Доброй ночи';
 }
 
 function formatNumber(value: number): string {
