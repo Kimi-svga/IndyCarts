@@ -116,7 +116,7 @@ The role-based command list is maintained in [backend/bot/handlers/help.py](back
 
 ## Automatic GitHub Releases
 
-The **GitHub Release** workflow creates a **draft** release for a tag in `vMAJOR.MINOR.PATCH` format. It does not deploy the app or publish the release automatically.
+The **GitHub Release** workflow automatically creates and publishes a GitHub Release when a tag in `vMAJOR.MINOR.PATCH` format is pushed. It does not deploy the app.
 
 1. Update the application version and merge the change to `main`.
 2. Create and push a tag:
@@ -126,7 +126,7 @@ The **GitHub Release** workflow creates a **draft** release for a tag in `vMAJOR
    git push origin v2.6.0
    ```
 
-3. Open **Actions → GitHub Release**, review the generated draft, and publish it when ready.
+3. Open **Actions → GitHub Release** and wait for the workflow to publish the release with generated notes.
 
 You can also run the workflow manually with an existing tag. Tags with other formats are rejected.
 
