@@ -12,6 +12,7 @@ from backend.api import router as api_router
 from backend.bot_instance import bot
 from backend.core.config import settings
 from backend.core.logger import setup_logger
+from backend.core.version import APP_VERSION
 from backend.db.session import close_db, init_db
 from backend.indycarts.bot import dp
 from backend.indycarts.tasks import (
@@ -38,7 +39,7 @@ logger = setup_logger()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("🚀 Запуск Indy Carts v1.9.0 (Visual Merge)...")
+    logger.info(f"🚀 Запуск Indy Carts v{APP_VERSION} (Visual Merge)...")
     webhook_url = resolve_webhook_url(settings.WEBHOOK_URL, settings.RENDER_EXTERNAL_URL)
 
     registry = BackgroundTaskRegistry()
@@ -102,7 +103,7 @@ async def lifespan(app: FastAPI):
     logger.info("🛑 Остановлен полностью")
 
 
-app = FastAPI(title="Indy Carts", version="1.9.0", lifespan=lifespan)
+app = FastAPI(title="Indy Carts", version=APP_VERSION, lifespan=lifespan)
 
 
 # ═════════════════════════════════════════════
@@ -131,7 +132,7 @@ async def health() -> dict:
         me = await bot.get_me()
         return {
             "status": "ok",
-            "version": "1.9.0",
+            "version": APP_VERSION,
             "bot": me.username,
             "webhook": info.url,
         }

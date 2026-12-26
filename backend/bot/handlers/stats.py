@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from backend.bot.utils.decorators import check_role
 from backend.core.config import settings
 from backend.core.logger import setup_logger
+from backend.core.version import APP_VERSION
 from backend.db.models import (
     Card, DailyStats, Loan, PvpBattle, Subscription, User, UserCard,
 )
@@ -81,7 +82,7 @@ async def cmd_stats(message: Message) -> None:
     plus_percent = (plus_count / users_total * 100) if users_total > 0 else 0
 
     text = (
-        f"📊 <b>Indy Carts · 1.1.0</b>\n\n"
+        f"📊 <b>Indy Carts · {APP_VERSION}</b>\n\n"
         f"👥 Игроков: <b>{users_total}</b>\n"
         f"📈 Новых за день: <b>{users_new}</b>\n"
         f"🔥 Активных (7д): <b>{users_active}</b>\n"
@@ -263,6 +264,7 @@ async def cmd_stats_tech(message: Message) -> None:
 
     text = (
         f"⚙️ <b>Техника</b>\n\n"
+        f"🔖 Версия: <b>{APP_VERSION}</b>\n"
         f"🏦 Активных кредитов: <b>{active_loans}</b>\n"
         f"⚔️ PvP в очереди: <b>{pvp_pending}</b>\n"
         f"🕒 UTC: {now.strftime('%H:%M:%S')}\n\n"

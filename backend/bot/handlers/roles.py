@@ -358,6 +358,10 @@ async def cmd_admins(message: Message) -> None:
 
 @router.message(Command("adminrole"))
 async def cmd_adminrole(message: Message) -> None:
+    if not await check_role(message.from_user.id, "moderator"):
+        await message.answer("⛔ Нет доступа")
+        return
+
     parts = message.text.split()
     if len(parts) < 2:
         await message.answer("Формат: <code>/adminrole @username</code>", parse_mode="HTML")
