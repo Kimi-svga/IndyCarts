@@ -41,11 +41,14 @@ def get_winter_shop_menu(items: list, snowflakes: int) -> InlineKeyboardMarkup:
     return b.as_markup()
 
 
-def get_attempts_menu() -> InlineKeyboardMarkup:
+def get_attempts_menu(costs: dict[int, int] | None = None) -> InlineKeyboardMarkup:
+    prices = costs or {2: 100, 5: 250, 10: 500}
     b = InlineKeyboardBuilder()
-    b.button(text="2 попытки — 100 монет", callback_data=ShopMenu(action="buy", amount=2))
-    b.button(text="5 попыток — 250 монет", callback_data=ShopMenu(action="buy", amount=5))
-    b.button(text="10 попыток — 500 монет", callback_data=ShopMenu(action="buy", amount=10))
+    for amount in (2, 5, 10):
+        b.button(
+            text=f"{amount} попыток — {prices.get(amount, amount * 50)} монет",
+            callback_data=ShopMenu(action="buy", amount=amount),
+        )
     b.button(text="🔙 Назад", callback_data=ShopMenu(action="back_to_shop"))
     b.adjust(1)
     return b.as_markup()

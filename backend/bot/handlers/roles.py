@@ -9,6 +9,7 @@ from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
+from backend.bot.keyboards.admin import AdminMenu
 from backend.bot.keyboards.main import MainMenu, get_back_menu
 from backend.bot.utils.decorators import require_owner, check_role
 from backend.bot.utils.stable import safe_answer, safe_render
@@ -34,6 +35,7 @@ def _panel_keyboard() -> InlineKeyboardBuilder:
     b = InlineKeyboardBuilder()
     b.button(text="➕ Нанять админа", callback_data=RolesMenu(action="hire").pack())
     b.button(text="👥 Команда", callback_data=RolesMenu(action="list").pack())
+    b.button(text="🎪 Ивенты", callback_data=AdminMenu(action="events"))
     b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
     b.adjust(1)
     return b
@@ -43,7 +45,7 @@ async def _show_panel(query: CallbackQuery) -> None:
     await safe_render(
         query,
         "👑 <b>Панель управления</b>\n\n"
-        "Управление командой и ролями.",
+        "Управление командой, ролями и ивентами.",
         _panel_keyboard().as_markup(),
     )
 

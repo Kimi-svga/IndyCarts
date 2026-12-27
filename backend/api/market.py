@@ -6,6 +6,7 @@ from sqlalchemy import select
 from backend.db.models import Card, User, UserCard
 from backend.db.session import AsyncSessionLocal
 from backend.api.common import get_current_user
+from backend.services.events import get_event_settings, get_market_price
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -23,6 +24,8 @@ async def market_list(user: User = Depends(get_current_user)):
             .order_by(Card.current_price.desc())
             .limit(30)
         )).scalars().all()
+        event = await get_event_settings(session)
+        discount = event.market_discount_percent
 
     return [
         {
@@ -31,7 +34,9 @@ async def market_list(user: User = Depends(get_current_user)):
             "rarity": c.rarity,
             "team": c.team,
             "year": c.year,
-            "price": c.current_price,
+            "price": get_market_price(c.current_price, event),
+            "original_price": c.current_price,
+            "discount_percent": discount,
             "base_price": c.base_price,
             "image_url": f"/api/cards/{c.id}/image" if c.image_file_id else None,
             "max_supply": c.max_supply,
@@ -55,7 +60,8 @@ async def market_buy(
         if card is None or not card.is_active:
             raise HTTPException(404, "Карта не найдена")
 
-        price = card.current_price
+        event = await get_event_settings(session)
+        price = get_market_price(card.current_price, event)
 
         if user_row.balance < price:
             raise HTTPException(400, f"Нужно {price:,} монет")
@@ -83,6 +89,7 @@ async def market_buy(
             "ok": True,
             "card_name": card.name,
             "price": price,
+            "discount_percent": event.market_discount_percent,
             "new_balance": user_row.balance,
             "serial": serial,
         }

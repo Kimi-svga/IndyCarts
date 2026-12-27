@@ -11,6 +11,7 @@ from backend.core.constants import RARITY_EMOJI, RARITY_NAMES
 from backend.db.models import Card, User, UserCard
 from backend.db.session import AsyncSessionLocal
 from backend.services.economy import format_change, get_price_change
+from backend.services.events import get_event_settings, get_market_price
 
 router = Router()
 
@@ -60,18 +61,25 @@ async def show_market_card(query: CallbackQuery, cards: list, index: int) -> Non
 
     async with AsyncSessionLocal() as session:
         change = await get_price_change(session, card.id, hours=24)
+        event = await get_event_settings(session)
     change_text = format_change(change)
+    price = get_market_price(card.current_price, event)
+    discount = event.market_discount_percent
+    price_label = f"{price:,}"
+    if discount:
+        price_label += f" (было {card.current_price:,})"
 
     limit_text = ""
     if card.max_supply is not None:
         left = card.max_supply - card.issued
         limit_text = f"\n📜 Тираж: <b>{card.issued}/{card.max_supply}</b> (осталось {left})"
 
+    event_text = f"\n🎪 Ивент: <b>−{discount}%</b>" if discount else ""
     text = (
         f"💹 <b>#{card.id} {card.name}</b>\n"
         f"Редкость: {RARITY_NAMES[card.rarity]} {emoji}\n"
         f"Команда: {card.team or '—'}\n"
-        f"Цена: <b>{card.current_price:,}</b> {change_text}{limit_text}\n\n"
+        f"Цена: <b>{price_label}</b> {change_text}{limit_text}{event_text}\n\n"
         f"Карта <b>{index + 1}</b> из <b>{len(cards)}</b>"
     )
 
@@ -121,6 +129,9 @@ async def cb_buy(query: CallbackQuery) -> None:
             await safe_answer(query, "❌ Не найдено", show_alert=True)
             return
 
+        event = await get_event_settings(session)
+        price = get_market_price(card.current_price, event)
+
         # Проверки
         if not card.is_active:
             await safe_answer(query, "❌ Карта неактивна", show_alert=True)
@@ -134,17 +145,17 @@ async def cb_buy(query: CallbackQuery) -> None:
             await safe_answer(query, "❌ Тираж закончился", show_alert=True)
             return
 
-        if user.balance < card.current_price:
-            await safe_answer(query, f"❌ Нужно {card.current_price:,} монет", show_alert=True)
+        if user.balance < price:
+            await safe_answer(query, f"❌ Нужно {price:,} монет", show_alert=True)
             return
 
         # Покупка
-        user.balance -= card.current_price
+        user.balance -= price
         card.issued += 1
         session.add(UserCard(
             user_id=user.id,
             card_id=card.id,
-            acquired_price=card.current_price,
+            acquired_price=price,
         ))
         await session.commit()
         card_name = card.name

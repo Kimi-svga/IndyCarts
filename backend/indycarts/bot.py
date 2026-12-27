@@ -5,7 +5,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from backend.bot.handlers import (
     admin, admin_badges, admin_bans, admin_broadcast, admin_cards, admin_titles, admin_tools,
-    alt, auction, bank, cards, clan, craft, daily, dice, friends, group, help, market, menu, plus,
+    admin_events, alt, auction, bank, cards, clan, craft, daily, dice, friends, group, help, market, menu, plus,
     profile, promo, pvp, rating, ref, roles, shop, start, stats,
     support, support_panel, trade, admin_winter, premium, admin_gems,
 )
@@ -52,5 +52,6 @@ for r in (
     admin_winter,
     premium,
     admin_gems,
+    admin_events,
 ):
     dp.include_router(r.router)

@@ -30,6 +30,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 - **Indy+:** monthly and annual subscriptions with a discount, a daily case, exclusive rewards, and a daily snowflake bonus for subscribers.
 - **Economy and progression:** daily rewards, quests, referrals, achievements, and the premium shop.
 - **Cron notifications:** hourly reminders for available daily rewards and Indy+ cases, plus a one-time message after three days without bot activity.
+- **Admin events:** Telegram `/admin` section for shop, market, and Indy+ discounts plus an expanded daily shop attempt limit.
 - **Support and moderation:** tickets, roles, warnings, mutes, and bans.
 - **Mini app:** collection, market, PvP, winter shop, animated drop ×10, and beta 2.5D arcade racing with AI bots, laps, track penalties, fullscreen landscape mode, wheel/pedal touch controls, automatic/manual transmissions, analog speed/RPM dashboard with shift lights, PBR asphalt, dense CC0 forest, and speed-sensitive bicycle-model handling.
 - **Themes:** five art-directed presets (Indy, Aurora, Sunset, Ocean, Monochrome) with complete dark/light palettes, liquid-glass navigation, accessible UI and screen transitions, and Google Fonts (Unbounded, Onest, JetBrains Mono) with Cyrillic support.
