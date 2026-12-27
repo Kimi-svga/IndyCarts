@@ -852,6 +852,30 @@ class Notification(Base):
     )
 
 
+class CronNotificationLog(Base):
+    __tablename__ = "cron_notification_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "kind",
+            "dedupe_key",
+            name="uq_cron_notification_user_kind_key",
+        ),
+    )
+
+
 # ═════════════════════════════════════════════
 # АЛЬТ-АККАУНТЫ
 # ═════════════════════════════════════════════

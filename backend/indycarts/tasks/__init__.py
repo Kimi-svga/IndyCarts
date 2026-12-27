@@ -29,6 +29,11 @@ from backend.indycarts.tasks.clans import (
     clan_invites_expire_task,
     clan_weekly_reset_task,
 )
+from backend.indycarts.tasks.notifications import (
+    daily_reward_notification_task,
+    inactivity_notification_task,
+    plus_daily_case_notification_task,
+)
 
 __all__ = [
     "BackgroundTaskRegistry",
@@ -46,4 +51,7 @@ __all__ = [
     "tickets_auto_close_task",
     "clan_invites_expire_task",
     "clan_weekly_reset_task",
+    "daily_reward_notification_task",
+    "inactivity_notification_task",
+    "plus_daily_case_notification_task",
 ]
