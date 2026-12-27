@@ -41,7 +41,7 @@ import {
   type TrackSpec,
 } from './logic';
 
-const CAR_VISUAL_SCALE = 1.35;
+const CAR_VISUAL_SCALE = 1.2;
 
 export class RacingScene {
   private readonly renderer: WebGLRenderer;
@@ -445,32 +445,69 @@ function createCenterLine(curve: CatmullRomCurve3): Line {
 
 function createCarMesh(car: CarSpec): Group {
   const group = new Group();
-  const bodyMaterial = new MeshStandardMaterial({ color: car.color, roughness: 0.45 });
-  const accentMaterial = new MeshStandardMaterial({ color: car.accent, roughness: 0.4 });
-  const darkMaterial = new MeshStandardMaterial({ color: 0x151515, roughness: 0.8 });
+  const bodyMaterial = new MeshStandardMaterial({ color: car.color, roughness: 0.32, metalness: 0.25 });
+  const accentMaterial = new MeshStandardMaterial({ color: car.accent, roughness: 0.35, metalness: 0.2 });
+  const darkMaterial = new MeshStandardMaterial({ color: 0x151a21, roughness: 0.8 });
+  const cockpitMaterial = new MeshStandardMaterial({ color: 0x17232d, roughness: 0.2, metalness: 0.4 });
+  const headlightMaterial = new MeshBasicMaterial({ color: 0xfff2c2 });
+  const taillightMaterial = new MeshBasicMaterial({ color: 0xff2835 });
 
-  const body = new Mesh(new BoxGeometry(6.8, 0.7, 2.2), bodyMaterial);
+  const body = new Mesh(new BoxGeometry(5.8, 0.65, 1.8), bodyMaterial);
   body.position.y = 0.75;
-  const nose = new Mesh(new BoxGeometry(2.5, 0.45, 1.35), accentMaterial);
-  nose.position.set(3.8, 0.55, 0);
-  const cockpit = new Mesh(new BoxGeometry(1.8, 0.65, 1.5), darkMaterial);
-  cockpit.position.set(-0.5, 1.3, 0);
-  const frontWing = new Mesh(new BoxGeometry(0.5, 0.16, 3.5), accentMaterial);
-  frontWing.position.set(4.8, 0.35, 0);
-  const rearWing = new Mesh(new BoxGeometry(0.5, 0.18, 3.3), accentMaterial);
-  rearWing.position.set(-3.5, 1.3, 0);
-  const helmet = new Mesh(new SphereGeometry(0.55, 12, 8), accentMaterial);
-  helmet.position.set(-0.4, 1.85, 0);
-  group.add(body, nose, cockpit, frontWing, rearWing, helmet);
+  const nose = new Mesh(new CylinderGeometry(0.22, 0.75, 2.8, 8), bodyMaterial);
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.set(3.4, 0.65, 0);
+  const cockpit = new Mesh(new BoxGeometry(1.5, 0.6, 1.25), cockpitMaterial);
+  cockpit.position.set(-0.5, 1.25, 0);
+  const engineCover = new Mesh(new BoxGeometry(1.8, 0.5, 0.9), bodyMaterial);
+  engineCover.position.set(-1.8, 1.15, 0);
+  const frontWing = new Mesh(new BoxGeometry(0.45, 0.12, 3.8), accentMaterial);
+  frontWing.position.set(4.4, 0.25, 0);
+  const rearWing = new Mesh(new BoxGeometry(0.45, 0.14, 3.5), accentMaterial);
+  rearWing.position.set(-3.2, 1.45, 0);
+  const helmet = new Mesh(new SphereGeometry(0.5, 12, 8), accentMaterial);
+  helmet.position.set(-0.4, 1.75, 0);
+  group.add(body, nose, cockpit, engineCover, frontWing, rearWing, helmet);
 
-  const wheelGeometry = new CylinderGeometry(0.85, 0.85, 0.55, 12);
+  const sidePodGeometry = new BoxGeometry(2.4, 0.45, 0.55);
+  for (const z of [-1.05, 1.05]) {
+    const pod = new Mesh(sidePodGeometry, bodyMaterial);
+    pod.position.set(-0.4, 0.65, z);
+    group.add(pod);
+  }
+
+  const wheelGeometry = new CylinderGeometry(0.9, 0.9, 0.65, 16);
+  const rimGeometry = new CylinderGeometry(0.48, 0.48, 0.67, 12);
   for (const x of [-2.1, 2.1]) {
-    for (const z of [-1.45, 1.45]) {
+    for (const z of [-1.55, 1.55]) {
       const wheel = new Mesh(wheelGeometry, darkMaterial);
       wheel.rotation.x = Math.PI / 2;
       wheel.position.set(x, 0.55, z);
-      group.add(wheel);
+      const rim = new Mesh(rimGeometry, accentMaterial);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(x, 0.55, z);
+      group.add(wheel, rim);
     }
+  }
+
+  const suspensionGeometry = new BoxGeometry(1.8, 0.08, 0.08);
+  for (const x of [-2.1, 2.1]) {
+    for (const z of [-0.9, 0.9]) {
+      const arm = new Mesh(suspensionGeometry, darkMaterial);
+      arm.position.set(x, 0.55, z);
+      group.add(arm);
+    }
+  }
+
+  for (const z of [-0.45, 0.45]) {
+    const headlight = new Mesh(new BoxGeometry(0.08, 0.18, 0.35), headlightMaterial);
+    headlight.position.set(4.85, 0.65, z);
+    group.add(headlight);
+  }
+  for (const z of [-0.65, 0.65]) {
+    const taillight = new Mesh(new BoxGeometry(0.08, 0.18, 0.35), taillightMaterial);
+    taillight.position.set(-3.45, 0.75, z);
+    group.add(taillight);
   }
 
   group.scale.setScalar(CAR_VISUAL_SCALE);

@@ -16,8 +16,10 @@ import {
   type RaceInput,
   type RaceState,
   type TrackSpec,
+  type TransmissionType,
 } from '../racing/logic';
 import type { RacingScene as RacingSceneType } from '../racing/scene';
+import { RacingDashboard } from '../racing/dashboard';
 import { RacingFullscreenController } from '../racing/fullscreen';
 import { RacingTouchControls } from '../racing/touch-controls';
 
@@ -40,33 +42,65 @@ export function renderRacing(container: HTMLElement): () => void {
           <option value="0.96">LEGEND</option>
         </select>
       </label>
+      <label class="racing-difficulty">
+        <span>КОРОБКА ПЕРЕДАЧ</span>
+        <select data-role="transmission">
+          <option value="automatic" selected>АКПП</option>
+          <option value="manual">МКПП</option>
+        </select>
+      </label>
       <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">2.5D beta. WASD / gamepad. На телефоне: руль слева, газ/тормоз/DRIFT справа. Space — drift, R — сброс +3с. Полный экран и альбомная ориентация.</div>
+      <div class="racing-hint">2.5D beta. WASD / gamepad. МКПП: E/Q или кнопки «−/+». На телефоне: руль слева, газ/тормоз/DRIFT справа. Space — drift, R — сброс +3с. Полный экран и альбомная ориентация.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
         <div><span>ВРЕМЯ</span><b data-racing-time>00:00.000</b></div>
         <div><span>КРУГ</span><b data-racing-lap>1 / 3</b></div>
         <div><span>КП</span><b data-racing-progress>0 / 0</b></div>
-        <div><span>СКОРОСТЬ</span><b data-racing-speed>0</b></div>
         <div><span>ПОЗИЦИЯ</span><b data-racing-position>P1</b></div>
         <div><span>ШТРАФ</span><b data-racing-penalty>—</b></div>
       </div>
       <canvas class="racing-canvas" width="${RACING_WIDTH}" height="${RACING_HEIGHT}" tabindex="0" aria-label="Гоночная трасса"></canvas>
+      <div class="racing-dashboard" aria-label="Приборная панель">
+        <div class="racing-shift-lights" aria-label="Индикатор оборотов">
+          ${Array.from({ length: 12 }, (_, index) => `<i data-shift-light="${index}"></i>`).join('')}
+        </div>
+        <div class="racing-dashboard-main">
+          <div class="racing-gauge">
+            ${gaugeSvg('tach')}
+            <span>ОБ/МИН</span>
+            <b data-racing-rpm>900</b>
+          </div>
+          <div class="racing-gear-box">
+            <span data-racing-transmission>АКПП</span>
+            <b data-racing-gear>N</b>
+          </div>
+          <div class="racing-gauge">
+            ${gaugeSvg('speed')}
+            <span>КМ/Ч</span>
+            <b data-racing-speed>0</b>
+          </div>
+        </div>
+        <div class="racing-manual-controls hidden" data-role="manual-controls">
+          <button type="button" data-shift="down" aria-label="Понизить передачу">−</button>
+          <span>ПЕРЕДАЧА</span>
+          <button type="button" data-shift="up" aria-label="Повысить передачу">+</button>
+        </div>
+      </div>
       <div class="racing-orientation-hint">Поверни телефон горизонтально для лучшего обзора</div>
       <div class="racing-touch-controls">
         <div class="racing-steering" data-role="steering" role="slider" aria-label="Руль" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" tabindex="0">
           <svg class="racing-steering-wheel" data-role="steering-wheel" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="42" fill="#151515" stroke="#4a4a4a" stroke-width="8" />
-            <path d="M50 50 L17 34 M50 50 L83 34 M50 50 L50 91" fill="none" stroke="#777" stroke-width="7" stroke-linecap="round" />
-            <circle cx="50" cy="50" r="13" fill="#e10600" />
+            <circle cx="50" cy="50" r="42" fill="#252a32" stroke="#d5d9e0" stroke-width="8" />
+            <path d="M50 50 L17 34 M50 50 L83 34 M50 50 L50 91" fill="none" stroke="#f0f2f5" stroke-width="7" stroke-linecap="round" />
+            <circle cx="50" cy="50" r="13" fill="#e10600" stroke="#ffffff" stroke-width="2" />
           </svg>
           <span class="racing-control-caption">РУЛЬ</span>
         </div>
         <div class="racing-pedals" aria-label="Педали">
-          <button class="racing-pedal racing-pedal-brake" type="button" data-control="backward" aria-label="Тормоз" aria-pressed="false"><span>ТОРМОЗ</span></button>
-          <button class="racing-pedal racing-pedal-gas" type="button" data-control="forward" aria-label="Газ" aria-pressed="false"><span>ГАЗ</span></button>
-          <button class="racing-pedal racing-pedal-drift" type="button" data-control="handbrake" aria-label="Drift" aria-pressed="false"><span>DRIFT</span></button>
+          <button class="racing-pedal racing-pedal-brake" type="button" data-control="backward" aria-label="Тормоз" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">▼</span><span>ТОРМОЗ</span></button>
+          <button class="racing-pedal racing-pedal-gas" type="button" data-control="forward" aria-label="Газ" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">▲</span><span>ГАЗ</span></button>
+          <button class="racing-pedal racing-pedal-drift" type="button" data-control="handbrake" aria-label="Drift" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">↔</span><span>DRIFT</span></button>
         </div>
       </div>
       <div class="racing-game-tools">
@@ -88,16 +122,18 @@ export function renderRacing(container: HTMLElement): () => void {
   const timeElement = requiredElement<HTMLElement>(root, '[data-racing-time]');
   const lapElement = requiredElement<HTMLElement>(root, '[data-racing-lap]');
   const progressElement = requiredElement<HTMLElement>(root, '[data-racing-progress]');
-  const speedElement = requiredElement<HTMLElement>(root, '[data-racing-speed]');
   const positionElement = requiredElement<HTMLElement>(root, '[data-racing-position]');
   const penaltyElement = requiredElement<HTMLElement>(root, '[data-racing-penalty]');
   const difficultySelect = requiredElement<HTMLSelectElement>(root, '[data-role="difficulty"]');
+  const transmissionSelect = requiredElement<HTMLSelectElement>(root, '[data-role="transmission"]');
+  const dashboard = new RacingDashboard(root);
   let scene: RacingSceneType | null = null;
   let starting = false;
   let startRequest = 0;
 
   let selectedCar: CarSpec = CARS[0];
   let selectedTrack: TrackSpec = TRACKS[0];
+  let selectedTransmission: TransmissionType = 'automatic';
   let difficulty = Number(difficultySelect.value);
   let race: RaceState | null = null;
   let bots: RaceState[] = [];
@@ -108,6 +144,7 @@ export function renderRacing(container: HTMLElement): () => void {
   let accumulator = 0;
   let elapsed = 0;
   let bestKey = '';
+  let shiftRequest: -1 | 0 | 1 = 0;
   const input = {
     forward: false,
     backward: false,
@@ -183,6 +220,9 @@ export function renderRacing(container: HTMLElement): () => void {
   difficultySelect.addEventListener('change', () => {
     difficulty = Number(difficultySelect.value);
   });
+  transmissionSelect.addEventListener('change', () => {
+    selectedTransmission = transmissionSelect.value as TransmissionType;
+  });
   updateChoices();
 
   const resetInput = () => {
@@ -191,6 +231,7 @@ export function renderRacing(container: HTMLElement): () => void {
     input.left = false;
     input.right = false;
     input.handbrake = false;
+    shiftRequest = 0;
   };
 
   const stopAnimation = () => {
@@ -287,36 +328,71 @@ export function renderRacing(container: HTMLElement): () => void {
     timeElement.textContent = formatTime(elapsed + race.penaltySeconds);
     lapElement.textContent = `${race.lap} / ${race.totalLaps}`;
     progressElement.textContent = `${Math.min(race.nextPoint - 1, total)} / ${total}`;
-    speedElement.textContent = String(Math.round(race.speed));
+    dashboard.update(race);
     positionElement.textContent = `P${getPosition()}`;
     penaltyElement.textContent = race.penalties > 0
       ? `+${race.penaltySeconds}s · ${race.penalties}`
       : race.onTrack ? '—' : 'OFF TRACK';
   };
 
+  let previousGamepadShiftUp = false;
+  let previousGamepadShiftDown = false;
+
   const getControls = (): RaceInput => {
     const touch = touchControls.getInput();
-    const controls = {
-      ...input,
-      forward: input.forward || touch.forward,
-      backward: input.backward || touch.backward,
-      left: input.left || touch.steer < -0.08,
-      right: input.right || touch.steer > 0.08,
-      handbrake: input.handbrake || touch.handbrake,
-      steer: touch.steer,
-    };
+    let requestedShift = shiftRequest;
+    let forward = input.forward || touch.forward;
+    let backward = input.backward || touch.backward;
+    let left = input.left;
+    let right = input.right;
+    let handbrake = input.handbrake || touch.handbrake;
+    let steer = touch.steer;
+    shiftRequest = 0;
+
     const gamepad = Array.from(navigator.getGamepads?.() ?? [])
       .find((item) => item?.connected);
-    if (!gamepad) return controls;
+    if (!gamepad) {
+      previousGamepadShiftUp = false;
+      previousGamepadShiftDown = false;
+      return {
+        forward,
+        backward,
+        left: left || steer < -0.08,
+        right: right || steer > 0.08,
+        handbrake,
+        steer,
+        shift: requestedShift,
+      };
+    }
 
-    const steer = gamepad.axes[0] ?? 0;
+    const gamepadSteer = gamepad.axes[0] ?? 0;
     const throttle = gamepad.axes[1] ?? 0;
-    controls.forward ||= gamepad.buttons[7]?.pressed === true || throttle < -0.25;
-    controls.backward ||= gamepad.buttons[6]?.pressed === true || throttle > 0.25;
-    controls.left ||= steer < -0.2;
-    controls.right ||= steer > 0.2;
-    controls.handbrake ||= gamepad.buttons[0]?.pressed === true;
-    return controls;
+    forward = forward || gamepad.buttons[7]?.pressed === true || throttle < -0.25;
+    backward = backward || gamepad.buttons[6]?.pressed === true || throttle > 0.25;
+    handbrake = handbrake || gamepad.buttons[0]?.pressed === true;
+    if (!input.left && !input.right && Math.abs(touch.steer) < 0.08
+      && Math.abs(gamepadSteer) > 0.08) {
+      steer = gamepadSteer;
+    }
+    left = left || touch.steer < -0.08;
+    right = right || touch.steer > 0.08;
+
+    const shiftUp = gamepad.buttons[5]?.pressed === true;
+    const shiftDown = gamepad.buttons[4]?.pressed === true;
+    if (shiftUp && !previousGamepadShiftUp) requestedShift = 1;
+    if (shiftDown && !previousGamepadShiftDown) requestedShift = -1;
+    previousGamepadShiftUp = shiftUp;
+    previousGamepadShiftDown = shiftDown;
+
+    return {
+      forward,
+      backward,
+      left,
+      right,
+      handbrake,
+      steer,
+      shift: requestedShift,
+    };
   };
 
   const frame = (now: number) => {
@@ -366,17 +442,17 @@ export function renderRacing(container: HTMLElement): () => void {
     touchControls.reset();
     scene?.dispose();
     scene = null;
-    race = createRaceState(selectedCar, selectedTrack, RACE_LAPS, 0);
+    race = createRaceState(selectedCar, selectedTrack, RACE_LAPS, 0, selectedTransmission);
     bots = createBots();
     botFinishTimes.clear();
     elapsed = 0;
     accumulator = 0;
     lastFrame = 0;
-    bestKey = `visual-merge:racing:best:${selectedTrack.id}:${selectedCar.id}`;
+    bestKey = `visual-merge:racing:best:${selectedTrack.id}:${selectedCar.id}:${selectedTransmission}`;
     timeElement.textContent = formatTime(0);
     lapElement.textContent = `1 / ${RACE_LAPS}`;
     progressElement.textContent = `0 / ${selectedTrack.points.length - 1}`;
-    speedElement.textContent = '0';
+    dashboard.update(race);
     positionElement.textContent = 'P1';
     penaltyElement.textContent = '—';
     result.classList.add('hidden');
@@ -410,6 +486,12 @@ export function renderRacing(container: HTMLElement): () => void {
 
   startButton.addEventListener('click', startRace);
   resetButton.addEventListener('click', resetPlayer);
+  root.querySelectorAll<HTMLButtonElement>('[data-shift]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (race?.transmission !== 'manual' || !running) return;
+      shiftRequest = button.dataset.shift === 'up' ? 1 : -1;
+    });
+  });
   fullscreenButton.addEventListener('click', () => {
     if (fullscreen.isActive) void fullscreen.exit();
     else void fullscreen.enter();
@@ -439,6 +521,13 @@ export function renderRacing(container: HTMLElement): () => void {
     input[control] = true;
   });
 
+  root.addEventListener('keydown', (event) => {
+    if ((event.code !== 'KeyE' && event.code !== 'KeyQ') || event.repeat) return;
+    if (race?.transmission !== 'manual' || !running) return;
+    event.preventDefault();
+    shiftRequest = event.code === 'KeyE' ? 1 : -1;
+  });
+
   canvas.addEventListener('keyup', (event) => {
     const control = keyMap[event.code];
     if (!control) return;
@@ -458,14 +547,40 @@ function requiredElement<T extends Element>(root: HTMLElement, selector: string)
   return element;
 }
 
+function gaugeSvg(kind: 'tach' | 'speed'): string {
+  const ticks = Array.from({ length: 9 }, (_, index) => {
+    const angle = (-120 + index * 30) * Math.PI / 180;
+    const x1 = 60 + Math.sin(angle) * 42;
+    const y1 = 60 - Math.cos(angle) * 42;
+    const x2 = 60 + Math.sin(angle) * 48;
+    const y2 = 60 - Math.cos(angle) * 48;
+    return `<line class="racing-gauge-tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+  }).join('');
+
+  return `
+    <svg class="racing-gauge-svg" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="racing-gauge-face" cx="60" cy="60" r="52" />
+      ${ticks}
+      <line class="racing-gauge-needle" data-role="${kind}-needle" x1="60" y1="60" x2="60" y2="20" transform="rotate(-120 60 60)" />
+      <circle class="racing-gauge-hub" cx="60" cy="60" r="5" />
+    </svg>
+  `;
+}
+
 function carSvg(car: CarSpec): string {
   return `
-    <svg viewBox="0 0 120 64" role="img" aria-label="${car.name}">
-      <path d="M12 38 L25 20 L82 20 L108 38 L98 52 L22 52 Z" fill="${car.color}" />
-      <path d="M38 24 L50 12 L76 12 L88 24 Z" fill="${car.accent}" />
-      <rect x="18" y="48" width="18" height="10" rx="3" fill="#171717" />
-      <rect x="84" y="48" width="18" height="10" rx="3" fill="#171717" />
-      <path d="M96 30 L110 38 L96 46 Z" fill="${car.accent}" />
+    <svg viewBox="0 0 160 80" role="img" aria-label="${car.name}">
+      <path d="M12 48 L24 34 L58 28 L78 14 L108 16 L128 32 L148 38 L146 52 L120 56 L40 56 Z" fill="${car.color}" />
+      <path d="M76 18 L88 8 L108 10 L120 26 L92 28 Z" fill="${car.accent}" />
+      <path d="M42 58 L132 58 L138 64 L36 64 Z" fill="${car.accent}" />
+      <rect x="8" y="30" width="18" height="5" rx="2" fill="${car.accent}" />
+      <rect x="136" y="24" width="16" height="5" rx="2" fill="${car.accent}" />
+      <circle cx="40" cy="58" r="13" fill="#111820" stroke="#d5d9e0" stroke-width="3" />
+      <circle cx="40" cy="58" r="5" fill="${car.accent}" />
+      <circle cx="116" cy="58" r="13" fill="#111820" stroke="#d5d9e0" stroke-width="3" />
+      <circle cx="116" cy="58" r="5" fill="${car.accent}" />
+      <path d="M140 40 L151 43 L148 48 L138 47 Z" fill="#fff2c2" />
+      <path d="M18 43 L28 42 L28 47 L17 48 Z" fill="#ff2835" />
     </svg>
   `;
 }

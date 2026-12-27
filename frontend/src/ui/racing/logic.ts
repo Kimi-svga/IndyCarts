@@ -25,6 +25,8 @@ export interface TrackSpec {
   readonly points: readonly Point[];
 }
 
+export type TransmissionType = 'automatic' | 'manual';
+
 export interface RaceInput {
   readonly forward: boolean;
   readonly backward: boolean;
@@ -32,6 +34,7 @@ export interface RaceInput {
   readonly right: boolean;
   readonly handbrake: boolean;
   readonly steer?: number;
+  readonly shift?: -1 | 0 | 1;
 }
 
 export interface RaceState {
@@ -51,6 +54,10 @@ export interface RaceState {
   readonly offTrackTime: number;
   readonly penaltySeconds: number;
   readonly penalties: number;
+  readonly transmission: TransmissionType;
+  readonly gear: number;
+  readonly rpm: number;
+  readonly shiftCooldown: number;
 }
 
 export interface TrackProjection {
@@ -69,6 +76,14 @@ export const FIXED_TIME_STEP = 1 / 60;
 export const RACE_LAPS = 3;
 export const RESET_PENALTY_SECONDS = 3;
 export const STEERING_SPEED_REFERENCE = 100;
+export const GEAR_COUNT = 6;
+export const IDLE_RPM = 900;
+export const MAX_RPM = 9000;
+export const SHIFT_UP_RPM = 7800;
+export const SHIFT_DOWN_RPM = 3200;
+export const SPEED_TO_KMH = 1;
+const GEAR_TOP_SPEED = [0.22, 0.36, 0.52, 0.68, 0.84, 1] as const;
+const GEAR_TORQUE = [1.25, 1.12, 1, 0.9, 0.8, 0.72] as const;
 
 export const CARS: readonly CarSpec[] = [
   {
@@ -139,6 +154,7 @@ export function createRaceState(
   track: TrackSpec,
   totalLaps = RACE_LAPS,
   gridSlot = 0,
+  transmission: TransmissionType = 'automatic',
 ): RaceState {
   const start = track.points[0];
   const next = track.points[1] ?? start;
@@ -172,6 +188,10 @@ export function createRaceState(
     offTrackTime: 0,
     penaltySeconds: 0,
     penalties: 0,
+    transmission,
+    gear: 1,
+    rpm: IDLE_RPM,
+    shiftCooldown: 0,
   };
 }
 
@@ -186,6 +206,69 @@ export function createBotCar(index: number): CarSpec {
     accent: '#fafafa',
     maxSpeed: base.maxSpeed * (0.94 + index * 0.025),
   };
+}
+
+export function getRpm(
+  speed: number,
+  car: CarSpec,
+  gear: number,
+  throttle = false,
+): number {
+  const gearIndex = Math.min(GEAR_COUNT, Math.max(1, Math.round(gear))) - 1;
+  const topSpeed = car.maxSpeed * GEAR_TOP_SPEED[gearIndex];
+  const ratio = clamp(Math.abs(speed) / Math.max(topSpeed, 1), 0, 1);
+  const launchRpm = throttle && Math.abs(speed) < 5
+    ? 1800 * (1 - Math.abs(speed) / 5)
+    : 0;
+  return Math.round(clamp(
+    IDLE_RPM + ratio * (MAX_RPM - IDLE_RPM) + launchRpm,
+    IDLE_RPM,
+    MAX_RPM,
+  ));
+}
+
+export function getGearLabel(state: RaceState): string {
+  const forwardSpeed = state.vx * Math.cos(state.angle) + state.vy * Math.sin(state.angle);
+  if (forwardSpeed < -1) return 'R';
+  if (state.speed < 0.5) return 'N';
+  return String(state.gear);
+}
+
+function updateTransmission(
+  state: RaceState,
+  input: RaceInput,
+  forwardSpeed: number,
+  dt: number,
+): { gear: number; rpm: number; shiftCooldown: number } {
+  let gear = state.gear;
+  let shiftCooldown = Math.max(0, state.shiftCooldown - dt);
+  const throttle = input.forward && !input.backward;
+  if (forwardSpeed < -1 && gear !== 1) {
+    gear = 1;
+    shiftCooldown = 0.2;
+  }
+  let rpm = getRpm(forwardSpeed, state.car, gear, throttle);
+
+  if (shiftCooldown <= 0) {
+    if (state.transmission === 'automatic') {
+      if (rpm >= SHIFT_UP_RPM && gear < GEAR_COUNT) {
+        gear += 1;
+        shiftCooldown = 0.3;
+      } else if (rpm <= SHIFT_DOWN_RPM && gear > 1) {
+        gear -= 1;
+        shiftCooldown = 0.3;
+      }
+    } else if (input.shift === 1 && gear < GEAR_COUNT) {
+      gear += 1;
+      shiftCooldown = 0.18;
+    } else if (input.shift === -1 && gear > 1) {
+      gear -= 1;
+      shiftCooldown = 0.18;
+    }
+  }
+
+  rpm = getRpm(forwardSpeed, state.car, gear, throttle);
+  return { gear, rpm, shiftCooldown };
 }
 
 export function updateRace(
@@ -203,11 +286,14 @@ export function updateRace(
   const speed = Math.hypot(state.vx, state.vy);
   const downforce = state.car.downforce * speed * speed;
   const speedRatio = clamp(forwardSpeed / state.car.maxSpeed, 0, 1);
+  let transmission = updateTransmission(state, input, forwardSpeed, dt);
+  const gearTorque = GEAR_TORQUE[transmission.gear - 1] ?? 1;
+  const revLimiter = transmission.rpm >= MAX_RPM ? 0.12 : 1;
 
   let engine = 0;
   if (input.forward !== input.backward) {
     if (input.forward) {
-      engine = state.car.acceleration * (1 - 0.35 * speedRatio);
+      engine = state.car.acceleration * gearTorque * (1 - 0.35 * speedRatio) * revLimiter;
     } else if (forwardSpeed > 1) {
       engine = -state.car.brakeForce;
     } else {
@@ -284,6 +370,11 @@ export function updateRace(
     offTrackTime = reset.offTrackTime;
     penaltySeconds = reset.penaltySeconds;
     penalties = reset.penalties;
+    transmission = {
+      gear: reset.gear,
+      rpm: reset.rpm,
+      shiftCooldown: reset.shiftCooldown,
+    };
   }
 
   const next: RaceState = {
@@ -298,6 +389,9 @@ export function updateRace(
     offTrackTime,
     penaltySeconds,
     penalties,
+    gear: transmission.gear,
+    rpm: transmission.rpm,
+    shiftCooldown: transmission.shiftCooldown,
   };
 
   return advanceProgress(next);
@@ -321,6 +415,9 @@ export function resetToCheckpoint(state: RaceState): RaceState {
     offTrackTime: 0,
     penaltySeconds: state.penaltySeconds + RESET_PENALTY_SECONDS,
     penalties: state.penalties + 1,
+    gear: 1,
+    rpm: IDLE_RPM,
+    shiftCooldown: 0,
   };
 }
 

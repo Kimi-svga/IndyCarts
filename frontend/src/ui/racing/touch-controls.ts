@@ -18,6 +18,9 @@ export class RacingTouchControls {
     handbrake: false,
   };
   private steeringPointer: number | null = null;
+  private steeringStartX = 0;
+  private steeringStartSteer = 0;
+  private returnFrame = 0;
   private steer = 0;
   private disposed = false;
 
@@ -45,6 +48,7 @@ export class RacingTouchControls {
       this.steering.releasePointerCapture(pointer);
     }
 
+    this.cancelReturn();
     this.steer = 0;
     this.pedalPointers.clear();
     for (const control of Object.keys(this.pedalState) as PedalControl[]) {
@@ -54,6 +58,7 @@ export class RacingTouchControls {
   }
 
   dispose(): void {
+    this.cancelReturn();
     this.reset();
     this.disposed = true;
   }
@@ -62,24 +67,28 @@ export class RacingTouchControls {
     this.steering.addEventListener('pointerdown', (event) => {
       if (this.disposed || this.steeringPointer !== null) return;
       event.preventDefault();
+      this.cancelReturn();
       this.steeringPointer = event.pointerId;
+      this.steeringStartX = event.clientX;
+      this.steeringStartSteer = this.steer;
       if (typeof this.steering.setPointerCapture === 'function') {
         this.steering.setPointerCapture(event.pointerId);
       }
       this.steering.focus({ preventScroll: true });
-      this.updateFromPointer(event);
     });
 
     this.steering.addEventListener('pointermove', (event) => {
       if (this.disposed || event.pointerId !== this.steeringPointer) return;
       event.preventDefault();
-      this.updateFromPointer(event);
+      const rect = this.steering.getBoundingClientRect();
+      const range = Math.max(48, rect.width * 0.75);
+      this.setSteer(this.steeringStartSteer + (event.clientX - this.steeringStartX) / range);
     });
 
     const release = (event: PointerEvent) => {
       if (event.pointerId !== this.steeringPointer) return;
       this.steeringPointer = null;
-      this.setSteer(0);
+      this.returnToCenter();
     };
     this.steering.addEventListener('pointerup', release);
     this.steering.addEventListener('pointercancel', release);
@@ -89,10 +98,18 @@ export class RacingTouchControls {
       if (this.disposed) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        this.setSteer(this.steer + (event.key === 'ArrowLeft' ? -0.25 : 0.25));
+        this.cancelReturn();
+        this.setSteer(event.key === 'ArrowLeft' ? -0.35 : 0.35);
       } else if (event.key === 'Home' || event.key === '0') {
         event.preventDefault();
+        this.cancelReturn();
         this.setSteer(0);
+      }
+    });
+    this.steering.addEventListener('keyup', (event) => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.returnToCenter();
       }
     });
   }
@@ -122,14 +139,18 @@ export class RacingTouchControls {
       button.addEventListener('pointerup', release);
       button.addEventListener('pointercancel', release);
       button.addEventListener('lostpointercapture', release);
+      button.addEventListener('keydown', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        this.setPedal(control, true);
+      });
+      button.addEventListener('keyup', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        this.setPedal(control, false);
+      });
+      button.addEventListener('blur', () => this.setPedal(control, false));
     }
-  }
-
-  private updateFromPointer(event: PointerEvent): void {
-    const rect = this.steering.getBoundingClientRect();
-    const center = rect.left + rect.width / 2;
-    const range = Math.max(28, rect.width * 0.35);
-    this.setSteer((event.clientX - center) / range);
   }
 
   private setSteer(value: number): void {
@@ -145,8 +166,36 @@ export class RacingTouchControls {
   }
 
   private updateWheel(): void {
-    this.wheel.style.transform = `rotate(${this.steer * 120}deg)`;
+    this.wheel.style.transform = `rotate(${this.steer * 150}deg)`;
     this.steering.setAttribute('aria-valuenow', this.steer.toFixed(2));
+  }
+
+  private returnToCenter(): void {
+    this.cancelReturn();
+    const from = this.steer;
+    if (Math.abs(from) < 0.01) {
+      this.setSteer(0);
+      return;
+    }
+    if (typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.setSteer(0);
+      return;
+    }
+    const started = performance.now();
+    const tick = (now: number) => {
+      if (this.disposed) return;
+      const progress = Math.min(1, (now - started) / 120);
+      this.setSteer(from * (1 - progress));
+      if (progress < 1) this.returnFrame = requestAnimationFrame(tick);
+      else this.returnFrame = 0;
+    };
+    this.returnFrame = requestAnimationFrame(tick);
+  }
+
+  private cancelReturn(): void {
+    if (this.returnFrame) cancelAnimationFrame(this.returnFrame);
+    this.returnFrame = 0;
   }
 }
 

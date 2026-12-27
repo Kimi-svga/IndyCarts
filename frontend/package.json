@@ -11,6 +11,7 @@
     "prebuild": "cd .. && python backend/scripts/transform.py || true",
     "dev": "vite",
     "build": "tsc && vite build",
+    "test:racing": "node --test tests/racing-logic.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
