@@ -205,10 +205,15 @@
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
-  min-height: 116px;
+  min-height: 140px;
   outline: none;
+  cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+.racing-steering:active {
+  cursor: grabbing;
 }
 
 .racing-steering:focus-visible {
@@ -219,10 +224,11 @@
 
 .racing-steering-wheel {
   display: block;
-  width: 88px;
-  height: 88px;
-  filter: drop-shadow(0 5px 8px rgb(0 0 0 / 35%));
-  transition: transform 40ms linear;
+  width: 104px;
+  height: 104px;
+  opacity: 1;
+  filter: drop-shadow(0 5px 8px rgb(0 0 0 / 45%));
+  transition: transform 60ms linear;
   will-change: transform;
 }
 
@@ -241,13 +247,19 @@
 }
 
 .racing-pedal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
-  min-height: 58px;
-  padding: 8px 6px;
-  color: var(--text);
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: 12px;
+  min-height: 72px;
+  padding: 10px 8px;
+  color: #fff;
+  background: #252a32;
+  border: 2px solid #596273;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #11151b;
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -256,23 +268,41 @@
   user-select: none;
 }
 
+.racing-pedal:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 .racing-pedal span {
   pointer-events: none;
 }
 
+.racing-pedal-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
 .racing-pedal-gas {
-  color: var(--bg);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: #fff;
+  background: #16834a;
+  border-color: #36c875;
+  box-shadow: 0 4px 0 #0b4d2b;
 }
 
 .racing-pedal-brake {
-  background: color-mix(in srgb, var(--red) 22%, var(--bg-2));
+  color: #fff;
+  background: #a82e38;
+  border-color: #ef6470;
+  box-shadow: 0 4px 0 #641d25;
 }
 
 .racing-pedal-drift {
   grid-column: 1 / -1;
-  min-height: 42px;
+  min-height: 52px;
+  color: #171717;
+  background: #f2b84b;
+  border-color: #ffd77e;
+  box-shadow: 0 4px 0 #9a6a12;
 }
 
 .racing-pedal:active,
@@ -349,6 +379,153 @@
   border: 1px solid var(--line);
 }
 
+.racing-dashboard {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  color: #f5f7fb;
+  background: #11171f;
+  border: 1px solid #596273;
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+.racing-shift-lights {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.racing-shift-lights i {
+  display: block;
+  height: 8px;
+  background: #303844;
+  border-radius: 2px;
+}
+
+.racing-shift-lights i.on {
+  background: #42d66b;
+  box-shadow: 0 0 6px #42d66b;
+}
+
+.racing-shift-lights i.red.on {
+  background: #ff4d4d;
+  box-shadow: 0 0 6px #ff4d4d;
+}
+
+.racing-dashboard-main {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.racing-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.racing-gauge-svg {
+  display: block;
+  width: 86px;
+  height: 86px;
+  overflow: visible;
+}
+
+.racing-gauge-face {
+  fill: #0b0e13;
+  stroke: #526071;
+  stroke-width: 2;
+}
+
+.racing-gauge-tick {
+  stroke: #8995a5;
+  stroke-width: 2;
+}
+
+.racing-gauge-needle {
+  stroke: #ff5a4e;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.racing-gauge-hub {
+  fill: #f5f7fb;
+}
+
+.racing-gauge > span,
+.racing-gear-box > span {
+  color: #aab4c2;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.8px;
+}
+
+.racing-gauge > b {
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.racing-gear-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 54px;
+  text-align: center;
+}
+
+.racing-gear-box > b {
+  font-family: var(--font-head);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.racing-manual-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.racing-manual-controls > span {
+  color: #aab4c2;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.8px;
+}
+
+.racing-manual-controls button {
+  width: 44px;
+  min-height: 36px;
+  color: #f5f7fb;
+  background: #242a32;
+  border: 1px solid #596273;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  touch-action: manipulation;
+}
+
+.racing-manual-controls button:active {
+  background: #3a4351;
+}
+
+.racing-manual-controls button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .racing-steering-wheel {
+    transition: none;
+  }
+}
+
 @media (max-width: 360px) {
   .racing-hud {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -408,7 +585,7 @@ body.racing-fullscreen-active {
 
 .racing-beta.racing-fullscreen-active .racing-hud {
   flex-shrink: 0;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .racing-beta.racing-fullscreen-active .racing-hud > div {
@@ -422,6 +599,57 @@ body.racing-fullscreen-active {
   min-height: 0;
   aspect-ratio: auto;
   border-radius: 6px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-dashboard {
+  position: absolute;
+  top: 54px;
+  right: 12px;
+  z-index: 3;
+  width: min(340px, 62vw);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-shift-lights {
+  gap: 3px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-shift-lights i {
+  height: 5px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-gauge-svg {
+  width: 58px;
+  height: 58px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-gauge > span,
+.racing-beta.racing-fullscreen-active .racing-gear-box > span {
+  font-size: 6px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-gauge > b {
+  font-size: 11px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-gear-box > b {
+  font-size: 24px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-gear-box {
+  min-width: 40px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-manual-controls {
+  gap: 6px;
+}
+
+.racing-beta.racing-fullscreen-active .racing-manual-controls button {
+  width: 36px;
+  min-height: 30px;
+  font-size: 16px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-touch-controls {
@@ -439,20 +667,20 @@ body.racing-fullscreen-active {
 }
 
 .racing-beta.racing-fullscreen-active .racing-steering {
-  min-height: 92px;
+  min-height: 112px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-steering-wheel {
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-pedal {
-  min-height: 48px;
+  min-height: 60px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-pedal-drift {
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .racing-beta.racing-fullscreen-active .racing-game-tools,
@@ -470,5 +698,23 @@ body.racing-fullscreen-active {
 @media (orientation: portrait) {
   .racing-beta.racing-fullscreen-active .racing-hud {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .racing-beta.racing-fullscreen-active .racing-dashboard {
+    top: 104px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .racing-gauge-svg {
+    width: 68px;
+    height: 68px;
+  }
+
+  .racing-gear-box {
+    min-width: 44px;
   }
 }
