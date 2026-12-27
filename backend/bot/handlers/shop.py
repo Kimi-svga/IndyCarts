@@ -7,6 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, LabeledPrice
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.bot.keyboards.main import MainMenu
 from backend.bot.keyboards.shop import (
@@ -18,11 +19,27 @@ from backend.bot.handlers.premium import PremiumState
 from backend.bot.utils.stable import safe_answer, safe_render
 from backend.core.config import settings
 from backend.core.logger import setup_logger
-from backend.db.models import User, PremiumShopItem, WinterShopItem, Card, UserCard
+from backend.db.models import EventSettings, User, PremiumShopItem, WinterShopItem, Card, UserCard
 from backend.db.session import AsyncSessionLocal
+from backend.services.events import (
+    get_event_settings,
+    get_shop_attempt_cost,
+    get_shop_attempts_limit,
+)
 
 router = Router()
 logger = setup_logger()
+
+
+async def _attempts_context(
+    session: AsyncSession,
+) -> tuple[EventSettings, dict[int, int], int]:
+    event = await get_event_settings(session)
+    costs = {
+        amount: get_shop_attempt_cost(amount, event)
+        for amount in (2, 5, 10)
+    }
+    return event, costs, get_shop_attempts_limit(event)
 
 
 # ═════════════════════════════════════════════
@@ -48,25 +65,27 @@ async def cb_back_to_shop(query: CallbackQuery) -> None:
 @router.callback_query(ShopMenu.filter(F.action == "attempts"))
 async def cb_shop_attempts(query: CallbackQuery) -> None:
     await safe_answer(query)
-    rate = settings.SHOP_COIN_PER_ATTEMPT * 2
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
+        event, costs, limit = await _attempts_context(session)
 
     bought = user.shop_attempts_today if user else 0
-    left = max(0, settings.MAX_ATTEMPTS_PER_DAY - bought)
+    left = max(0, limit - bought)
+    discount = event.shop_discount_percent
+    event_text = f"🎪 Ивент: <b>−{discount}%</b>\n" if discount else ""
 
     await safe_render(
         query,
         f"🎴 <b>Попытки за монеты</b>\n\n"
-        f"Курс: <b>{rate} монет = 2 попытки</b>\n"
-        f"({settings.SHOP_COIN_PER_ATTEMPT} монет за 1 попытку)\n\n"
-        f"⚠️ <b>Лимит: {settings.MAX_ATTEMPTS_PER_DAY} попыток в день</b>\n"
+        f"Базовый курс: <b>{settings.SHOP_COIN_PER_ATTEMPT} монет / попытку</b>\n"
+        f"{event_text}"
+        f"⚠️ <b>Лимит: {limit} попыток в день</b>\n"
         f"Куплено сегодня: <b>{bought}</b> · Осталось: <b>{left}</b>\n\n"
         f"Выбери пакет:",
-        get_attempts_menu(),
+        get_attempts_menu(costs),
     )
 
 
@@ -74,27 +93,31 @@ async def cb_shop_attempts(query: CallbackQuery) -> None:
 async def cb_shop_buy(query: CallbackQuery, callback_data: ShopMenu) -> None:
     await safe_answer(query)
     attempts = callback_data.amount
-    cost = attempts * settings.SHOP_COIN_PER_ATTEMPT
 
     async with AsyncSessionLocal() as session:
+        event, costs, limit = await _attempts_context(session)
+        cost = get_shop_attempt_cost(attempts, event)
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id).with_for_update()
         )).scalar_one_or_none()
 
         if user is None:
-            return await safe_render(query, "❌ Сначала /start", get_attempts_menu())
+            return await safe_render(
+                query,
+                "❌ Сначала /start",
+                get_attempts_menu(costs),
+            )
 
         today = date.today()
         if user.last_shop_date != today:
             user.shop_attempts_today = 0
             user.last_shop_date = today
 
-        # Лимит 10 попыток в день
-        if user.shop_attempts_today + attempts > settings.MAX_ATTEMPTS_PER_DAY:
-            left = settings.MAX_ATTEMPTS_PER_DAY - user.shop_attempts_today
+        if user.shop_attempts_today + attempts > limit:
+            left = limit - user.shop_attempts_today
             return await safe_answer(
                 query,
-                f"❌ Лимит {settings.MAX_ATTEMPTS_PER_DAY} попыток в день.\n"
+                f"❌ Лимит {limit} попыток в день.\n"
                 f"Ты уже купил {user.shop_attempts_today}. Осталось: {max(0, left)}.",
                 show_alert=True,
             )
@@ -118,8 +141,8 @@ async def cb_shop_buy(query: CallbackQuery, callback_data: ShopMenu) -> None:
         f"💰 -{cost} монет\n\n"
         f"Осталось: <b>{balance}</b> монет\n"
         f"Попыток: <b>{total_attempts}</b>\n"
-        f"Куплено сегодня: <b>{bought_today}/{settings.MAX_ATTEMPTS_PER_DAY}</b>",
-        get_attempts_menu(),
+        f"Куплено сегодня: <b>{bought_today}/{limit}</b>",
+        get_attempts_menu(costs),
     )
 
 

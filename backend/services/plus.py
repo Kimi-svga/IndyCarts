@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from backend.core.config import settings
+from backend.services.events import apply_discount
 
 
 @dataclass(frozen=True)
@@ -12,19 +13,24 @@ class PlusPlan:
     price_coins: int
 
 
-def get_plus_plan(annual: bool = False) -> PlusPlan:
+def get_plus_plan(
+    annual: bool = False,
+    discount_percent: int = 0,
+) -> PlusPlan:
     if annual:
-        return PlusPlan(
-            annual=True,
-            duration_days=settings.PLUS_ANNUAL_DURATION_DAYS,
-            price_stars=settings.PLUS_ANNUAL_PRICE_STARS,
-            price_coins=settings.PLUS_ANNUAL_PRICE_COINS,
-        )
+        base_stars = settings.PLUS_ANNUAL_PRICE_STARS
+        base_coins = settings.PLUS_ANNUAL_PRICE_COINS
+        duration_days = settings.PLUS_ANNUAL_DURATION_DAYS
+    else:
+        base_stars = settings.PLUS_PRICE_STARS
+        base_coins = settings.PLUS_PRICE_COINS
+        duration_days = settings.PLUS_DURATION_DAYS
+
     return PlusPlan(
-        annual=False,
-        duration_days=settings.PLUS_DURATION_DAYS,
-        price_stars=settings.PLUS_PRICE_STARS,
-        price_coins=settings.PLUS_PRICE_COINS,
+        annual=annual,
+        duration_days=duration_days,
+        price_stars=apply_discount(base_stars, discount_percent, minimum=1),
+        price_coins=apply_discount(base_coins, discount_percent),
     )
 
 

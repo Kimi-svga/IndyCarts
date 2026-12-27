@@ -18,17 +18,29 @@ from backend.core.logger import setup_logger
 from backend.db.models import Subscription, SubscriptionPayment, User, UserCard, Card
 from backend.db.session import AsyncSessionLocal
 from backend.services.plus import (
+    PlusPlan,
     calculate_plus_expiration,
     get_plus_plan,
     parse_plus_stars_payload,
 )
+from backend.services.events import get_event_settings
 
 router = Router()
 logger = setup_logger()
 
-PLUS_PRICE_STARS = settings.PLUS_PRICE_STARS
-PLUS_PRICE_COINS = settings.PLUS_PRICE_COINS
 PLUS_DURATION_DAYS = settings.PLUS_DURATION_DAYS
+
+
+async def _get_plus_plans(
+    session: AsyncSession,
+) -> tuple[PlusPlan, PlusPlan, int]:
+    event = await get_event_settings(session)
+    discount = event.plus_discount_percent
+    return (
+        get_plus_plan(False, discount),
+        get_plus_plan(True, discount),
+        discount,
+    )
 
 
 # ─── Меню Indy+ ───
@@ -39,6 +51,9 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
+        monthly_plan, annual_plan, event_discount = await _get_plus_plans(session)
+
+    event_text = f"🎪 Ивент: −{event_discount}%\n\n" if event_discount else ""
 
     if user is None:
         await safe_render(query, "❌ Сначала /start", get_back_menu())
@@ -60,6 +75,7 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
 
         text = (
             f"💎 <b>Indy+ активна</b>\n\n"
+            f"{event_text}"
             f"📅 До: <b>{user.plus_expires_at.strftime('%d.%m.%Y')}</b>\n"
             f"⏳ Осталось: <b>{days_left} дней</b>\n\n"
             f"<b>Твои бонусы:</b>\n"
@@ -77,15 +93,16 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
         if not daily_claimed:
             b.button(text="🎁 Открыть ежедневный кейс", callback_data="plus_daily_case")
         
-        b.button(text=f"💎 Месяц · {PLUS_PRICE_STARS} ⭐", callback_data="plus_buy_stars")
-        b.button(text=f"💎 Год · {settings.PLUS_ANNUAL_PRICE_STARS} ⭐", callback_data="plus_buy_stars_annual")
-        b.button(text=f"🪙 Месяц · {PLUS_PRICE_COINS:,}", callback_data="plus_buy_coins")
-        b.button(text=f"🪙 Год · {settings.PLUS_ANNUAL_PRICE_COINS:,}", callback_data="plus_buy_coins_annual")
+        b.button(text=f"💎 Месяц · {monthly_plan.price_stars} ⭐", callback_data="plus_buy_stars")
+        b.button(text=f"💎 Год · {annual_plan.price_stars} ⭐", callback_data="plus_buy_stars_annual")
+        b.button(text=f"🪙 Месяц · {monthly_plan.price_coins:,}", callback_data="plus_buy_coins")
+        b.button(text=f"🪙 Год · {annual_plan.price_coins:,}", callback_data="plus_buy_coins_annual")
         b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
         b.adjust(1)
     else:
         text = (
             f"💎 <b>Indy+</b>\n\n"
+            f"{event_text}"
             f"Подписка, которая поддерживает проект\n"
             f"и даёт тебе больше возможностей.\n\n"
             f"━━━━━━━━━━━━━━━━━━\n\n"
@@ -115,8 +132,8 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"Вместо 3. Больше творчества.\n\n"
             f"━━━━━━━━━━━━━━━━━━\n\n"
             f"<b>Цена:</b>\n"
-            f"📆 Месяц: {PLUS_DURATION_DAYS} дн. · {PLUS_PRICE_STARS} ⭐ / {PLUS_PRICE_COINS:,} монет\n"
-            f"📆 Год: {settings.PLUS_ANNUAL_DURATION_DAYS} дн. · {settings.PLUS_ANNUAL_PRICE_STARS} ⭐ / {settings.PLUS_ANNUAL_PRICE_COINS:,} монет\n"
+            f"📆 Месяц: {monthly_plan.duration_days} дн. · {monthly_plan.price_stars} ⭐ / {monthly_plan.price_coins:,} монет\n"
+            f"📆 Год: {annual_plan.duration_days} дн. · {annual_plan.price_stars} ⭐ / {annual_plan.price_coins:,} монет\n"
             f"💚 Скидка года: {settings.PLUS_ANNUAL_DISCOUNT_PERCENT}%\n\n"
             f"━━━━━━━━━━━━━━━━━━\n\n"
             f"💚 <i>Indy+ помогает оплачивать сервера\n"
@@ -124,10 +141,10 @@ async def _render_plus_menu(query: CallbackQuery) -> None:
             f"Спасибо, что поддерживаешь проект.</i>"
         )
         b = InlineKeyboardBuilder()
-        b.button(text=f"⭐ Месяц · {PLUS_PRICE_STARS} звёзд", callback_data="plus_buy_stars")
-        b.button(text=f"⭐ Год · {settings.PLUS_ANNUAL_PRICE_STARS} звёзд", callback_data="plus_buy_stars_annual")
-        b.button(text=f"🪙 Месяц · {PLUS_PRICE_COINS:,} монет", callback_data="plus_buy_coins")
-        b.button(text=f"🪙 Год · {settings.PLUS_ANNUAL_PRICE_COINS:,} монет", callback_data="plus_buy_coins_annual")
+        b.button(text=f"⭐ Месяц · {monthly_plan.price_stars} звёзд", callback_data="plus_buy_stars")
+        b.button(text=f"⭐ Год · {annual_plan.price_stars} звёзд", callback_data="plus_buy_stars_annual")
+        b.button(text=f"🪙 Месяц · {monthly_plan.price_coins:,} монет", callback_data="plus_buy_coins")
+        b.button(text=f"🪙 Год · {annual_plan.price_coins:,} монет", callback_data="plus_buy_coins_annual")
         b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
         b.adjust(1)
 
@@ -197,12 +214,13 @@ async def cb_plus_buy_stars_annual(query: CallbackQuery) -> None:
 
 async def _buy_plus_stars(query: CallbackQuery, annual: bool) -> None:
     await safe_answer(query)
-    plan = get_plus_plan(annual)
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
+        monthly_plan, annual_plan, _ = await _get_plus_plans(session)
+        plan = annual_plan if annual else monthly_plan
 
     if user is None:
         await safe_answer(query, "❌ Сначала /start", show_alert=True)
@@ -255,7 +273,7 @@ async def on_successful_payment(message: Message) -> None:
     await _activate_plus(
         user_id=user_id,
         method="stars",
-        stars_amount=plan.price_stars,
+        stars_amount=payment.total_amount,
         duration_days=plan.duration_days,
         telegram_payment_id=payment.telegram_payment_charge_id,
         bot=message.bot,
@@ -277,9 +295,10 @@ async def cb_plus_buy_coins_annual(query: CallbackQuery) -> None:
 
 async def _buy_plus_coins(query: CallbackQuery, annual: bool) -> None:
     await safe_answer(query)
-    plan = get_plus_plan(annual)
 
     async with AsyncSessionLocal() as session:
+        monthly_plan, annual_plan, _ = await _get_plus_plans(session)
+        plan = annual_plan if annual else monthly_plan
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id).with_for_update()
         )).scalar_one_or_none()

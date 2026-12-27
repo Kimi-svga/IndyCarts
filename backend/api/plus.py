@@ -9,6 +9,7 @@ from backend.db.models import Card, Subscription, SubscriptionPayment, User, Use
 from backend.db.session import AsyncSessionLocal
 from backend.api.common import get_current_user
 from backend.services.plus import calculate_plus_expiration, get_plus_plan
+from backend.services.events import get_event_settings
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -23,6 +24,10 @@ async def plus_info(user: User = Depends(get_current_user)):
         user_row = await session.get(User, user.id)
         if user_row is None:
             raise HTTPException(404, "User not found")
+
+        event = await get_event_settings(session)
+        monthly_plan = get_plus_plan(False, event.plus_discount_percent)
+        annual_plan = get_plus_plan(True, event.plus_discount_percent)
 
         now = datetime.utcnow()
         is_active = bool(
@@ -48,13 +53,14 @@ async def plus_info(user: User = Depends(get_current_user)):
             ),
             "days_left": days_left,
             "balance": user_row.balance,
-            "price_coins": settings.PLUS_PRICE_COINS,
-            "price_stars": settings.PLUS_PRICE_STARS,
-            "duration_days": settings.PLUS_DURATION_DAYS,
-            "annual_price_coins": settings.PLUS_ANNUAL_PRICE_COINS,
-            "annual_price_stars": settings.PLUS_ANNUAL_PRICE_STARS,
-            "annual_duration_days": settings.PLUS_ANNUAL_DURATION_DAYS,
+            "price_coins": monthly_plan.price_coins,
+            "price_stars": monthly_plan.price_stars,
+            "duration_days": monthly_plan.duration_days,
+            "annual_price_coins": annual_plan.price_coins,
+            "annual_price_stars": annual_plan.price_stars,
+            "annual_duration_days": annual_plan.duration_days,
             "annual_discount_percent": settings.PLUS_ANNUAL_DISCOUNT_PERCENT,
+            "event_discount_percent": event.plus_discount_percent,
             "daily_case_available": is_active and not daily_case_claimed,
             "daily_case_claimed": daily_case_claimed,
         }
@@ -72,7 +78,11 @@ async def plus_buy_coins(
         if user_row is None:
             raise HTTPException(404, "User not found")
 
-        plan = get_plus_plan(payload.annual if payload else False)
+        event = await get_event_settings(session)
+        plan = get_plus_plan(
+            payload.annual if payload else False,
+            event.plus_discount_percent,
+        )
         price = plan.price_coins
         if user_row.balance < price:
             raise HTTPException(400, f"Нужно {price:,} монет")
@@ -124,6 +134,7 @@ async def plus_buy_coins(
             "annual": plan.annual,
             "duration_days": plan.duration_days,
             "price_coins": price,
+            "event_discount_percent": event.plus_discount_percent,
         }
 
 
@@ -187,12 +198,20 @@ async def plus_daily_case(user: User = Depends(get_current_user)):
 
 @router.get("/plus/benefits")
 async def plus_benefits():
+    async with AsyncSessionLocal() as session:
+        event = await get_event_settings(session)
+        monthly_plan = get_plus_plan(False, event.plus_discount_percent)
+        annual_plan = get_plus_plan(True, event.plus_discount_percent)
+
     return {
-        "price_stars": settings.PLUS_PRICE_STARS, "price_coins": settings.PLUS_PRICE_COINS, "duration_days": settings.PLUS_DURATION_DAYS,
-        "annual_price_stars": settings.PLUS_ANNUAL_PRICE_STARS,
-        "annual_price_coins": settings.PLUS_ANNUAL_PRICE_COINS,
-        "annual_duration_days": settings.PLUS_ANNUAL_DURATION_DAYS,
+        "price_stars": monthly_plan.price_stars,
+        "price_coins": monthly_plan.price_coins,
+        "duration_days": monthly_plan.duration_days,
+        "annual_price_stars": annual_plan.price_stars,
+        "annual_price_coins": annual_plan.price_coins,
+        "annual_duration_days": annual_plan.duration_days,
         "annual_discount_percent": settings.PLUS_ANNUAL_DISCOUNT_PERCENT,
+        "event_discount_percent": event.plus_discount_percent,
         "benefits": [
             {"icon": "lucide:zap", "title": "Больше дропа", "value": f"+{settings.PLUS_BONUS_ATTEMPTS} в день", "desc": f"{settings.PLUS_DAILY_ATTEMPTS} попыток вместо {settings.DAILY_ATTEMPTS}."},
             {"icon": "lucide:swords", "title": "PvP Множитель", "value": f"x{settings.PLUS_PVP_MULTIPLIER} рейтинг", "desc": "Быстрее поднимайся в топ."},

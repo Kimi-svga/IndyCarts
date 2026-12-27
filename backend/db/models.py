@@ -633,6 +633,21 @@ class AuctionBid(Base):
 # ИВЕНТЫ И КРЕАТОР-КАРТЫ
 # ═════════════════════════════════════════════
 
+class EventSettings(Base):
+    __tablename__ = "event_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    shop_discount_percent: Mapped[int] = mapped_column(Integer, default=0)
+    market_discount_percent: Mapped[int] = mapped_column(Integer, default=0)
+    plus_discount_percent: Mapped[int] = mapped_column(Integer, default=0)
+    shop_attempts_limit: Mapped[int] = mapped_column(Integer, default=10)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class Event(Base):
     __tablename__ = "events"
 
