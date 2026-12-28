@@ -1,0 +1,6 @@
+interface:
+  display_name: "IndyCarts Delivery"
+  short_description: "Reviews, verifies, commits, pushes, and opens focused draft PRs for IndyCarts with safety and baseline checks"
+  default_prompt: "Review or deliver the requested IndyCarts change using the indycarts-delivery skill. Respect one-feature-per-PR, explicit staging, generated-file exclusions, safety gates, and baseline-aware test reporting. In review mode do not edit files; in delivery mode report the PR URL and checks."
+policy:
+  allow_implicit_invocation: false
