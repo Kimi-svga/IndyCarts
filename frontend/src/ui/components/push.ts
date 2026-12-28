@@ -4,6 +4,7 @@
  */
 
 import type { Notification } from '@/types/notifications';
+import { iconHtml } from './icon';
 
 const MAX_STACK = 3;
 
@@ -48,7 +49,7 @@ export function showPush(
   el.className = 'push-banner';
   el.innerHTML = `
     <div class="push-icon" style="color: ${color}">
-      <iconify-icon icon="lucide:${escapeAttr(notif.icon)}" width="20" height="20"></iconify-icon>
+      ${iconHtml(notif.icon, 20)}
     </div>
     <div class="push-body">
       <div class="push-title">${escapeHtml(notif.title)}</div>
@@ -121,7 +122,3 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
-
-function escapeAttr(text: string): string {
-  return text.replace(/[^a-z0-9-]/gi, '');
-  } 

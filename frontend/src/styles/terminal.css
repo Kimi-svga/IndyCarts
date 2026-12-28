@@ -348,7 +348,6 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.4);
   font-weight: 500;
-  text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 1px;
 }
@@ -485,5 +484,4 @@
   color: rgba(255, 255, 255, 0.2);
   background: transparent;
   flex-shrink: 0;
-  text-transform: uppercase;
 }

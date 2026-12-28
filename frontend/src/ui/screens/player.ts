@@ -86,7 +86,7 @@ export async function renderPlayer(
     </div>
     ${profile.clan ? `
       <div class="profile-clan">
-        🏰 [${escapeHtml(profile.clan.tag)}] ${escapeHtml(profile.clan.name)}
+        [${escapeHtml(profile.clan.tag)}] ${escapeHtml(profile.clan.name)}
       </div>
     ` : ''}
   `;
@@ -141,7 +141,7 @@ export async function renderPlayer(
     ${profile.is_friend ? `
       <div class="info-row">
         <span class="info-row-label">Друг</span>
-        <span class="info-row-value green">✅ В друзьях</span>
+        <span class="info-row-value green">В друзьях</span>
       </div>
     ` : ''}
   `;

@@ -30,35 +30,35 @@ export function renderRacing(container: HTMLElement): () => void {
   root.className = 'racing-beta';
   root.innerHTML = `
     <div class="racing-setup">
-      <div class="racing-section-label">ВЫБЕРИ БОЛИД</div>
+      <div class="racing-section-label">Выбор болида</div>
       <div class="racing-choice-grid" data-role="cars"></div>
-      <div class="racing-section-label">ВЫБЕРИ ТРАССУ</div>
+      <div class="racing-section-label">Выбор трассы</div>
       <div class="racing-choice-grid" data-role="tracks"></div>
       <label class="racing-difficulty">
-        <span>СЛОЖНОСТЬ БОТОВ</span>
+        <span>Сложность ботов</span>
         <select data-role="difficulty">
-          <option value="0.78">ROOKIE</option>
-          <option value="0.88" selected>PRO</option>
-          <option value="0.96">LEGEND</option>
+          <option value="0.78">Новичок</option>
+          <option value="0.88" selected>Профи</option>
+          <option value="0.96">Легенда</option>
         </select>
       </label>
       <label class="racing-difficulty">
-        <span>КОРОБКА ПЕРЕДАЧ</span>
+        <span>Коробка передач</span>
         <select data-role="transmission">
-          <option value="automatic" selected>АКПП</option>
-          <option value="manual">МКПП</option>
+          <option value="automatic" selected>Авто</option>
+          <option value="manual">Механика</option>
         </select>
       </label>
-      <button class="racing-start" type="button">НАЧАТЬ ЗАЕЗД</button>
-      <div class="racing-hint">2.5D beta. WASD / gamepad. МКПП: E/Q или кнопки «−/+». На телефоне: руль слева, газ/тормоз/DRIFT справа. Space — drift, R — сброс +3с. Полный экран и альбомная ориентация.</div>
+      <button class="racing-start" type="button">Начать заезд</button>
+      <div class="racing-hint">Управление: WASD или геймпад. На телефоне руль слева, педали справа. Для механики используй E/Q или кнопки переключения.</div>
     </div>
     <div class="racing-game hidden">
       <div class="racing-hud">
-        <div><span>ВРЕМЯ</span><b data-racing-time>00:00.000</b></div>
-        <div><span>КРУГ</span><b data-racing-lap>1 / 3</b></div>
-        <div><span>КП</span><b data-racing-progress>0 / 0</b></div>
-        <div><span>ПОЗИЦИЯ</span><b data-racing-position>P1</b></div>
-        <div><span>ШТРАФ</span><b data-racing-penalty>—</b></div>
+        <div><span>Время</span><b data-racing-time>00:00.000</b></div>
+        <div><span>Круг</span><b data-racing-lap>1 / 3</b></div>
+        <div><span>Точки</span><b data-racing-progress>0 / 0</b></div>
+        <div><span>Позиция</span><b data-racing-position>P1</b></div>
+        <div><span>Штраф</span><b data-racing-penalty>—</b></div>
       </div>
       <canvas class="racing-canvas" width="${RACING_WIDTH}" height="${RACING_HEIGHT}" tabindex="0" aria-label="Гоночная трасса"></canvas>
       <div class="racing-dashboard" aria-label="Приборная панель">
@@ -68,11 +68,11 @@ export function renderRacing(container: HTMLElement): () => void {
         <div class="racing-dashboard-main">
           <div class="racing-gauge">
             ${gaugeSvg('tach')}
-            <span>ОБ/МИН</span>
+            <span>Об/мин</span>
             <b data-racing-rpm>900</b>
           </div>
           <div class="racing-gear-box">
-            <span data-racing-transmission>АКПП</span>
+            <span data-racing-transmission>Авто</span>
             <b data-racing-gear>N</b>
           </div>
           <div class="racing-gauge">
@@ -83,7 +83,7 @@ export function renderRacing(container: HTMLElement): () => void {
         </div>
         <div class="racing-manual-controls hidden" data-role="manual-controls">
           <button type="button" data-shift="down" aria-label="Понизить передачу">−</button>
-          <span>ПЕРЕДАЧА</span>
+          <span>Передача</span>
           <button type="button" data-shift="up" aria-label="Повысить передачу">+</button>
         </div>
       </div>
@@ -95,17 +95,17 @@ export function renderRacing(container: HTMLElement): () => void {
             <path d="M50 50 L17 34 M50 50 L83 34 M50 50 L50 91" fill="none" stroke="#f0f2f5" stroke-width="7" stroke-linecap="round" />
             <circle cx="50" cy="50" r="13" fill="#e10600" stroke="#ffffff" stroke-width="2" />
           </svg>
-          <span class="racing-control-caption">РУЛЬ</span>
+          <span class="racing-control-caption">Руль</span>
         </div>
         <div class="racing-pedals" aria-label="Педали">
-          <button class="racing-pedal racing-pedal-brake" type="button" data-control="backward" aria-label="Тормоз" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">▼</span><span>ТОРМОЗ</span></button>
-          <button class="racing-pedal racing-pedal-gas" type="button" data-control="forward" aria-label="Газ" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">▲</span><span>ГАЗ</span></button>
-          <button class="racing-pedal racing-pedal-drift" type="button" data-control="handbrake" aria-label="Drift" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true">↔</span><span>DRIFT</span></button>
+          <button class="racing-pedal racing-pedal-brake" type="button" data-control="backward" aria-label="Тормоз" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true"><iconify-icon icon="lucide:arrow-down" width="20" height="20"></iconify-icon></span><span>Тормоз</span></button>
+          <button class="racing-pedal racing-pedal-gas" type="button" data-control="forward" aria-label="Газ" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true"><iconify-icon icon="lucide:arrow-up" width="20" height="20"></iconify-icon></span><span>Газ</span></button>
+          <button class="racing-pedal racing-pedal-drift" type="button" data-control="handbrake" aria-label="Снос" aria-pressed="false"><span class="racing-pedal-icon" aria-hidden="true"><iconify-icon icon="lucide:move-horizontal" width="20" height="20"></iconify-icon></span><span>Снос</span></button>
         </div>
       </div>
       <div class="racing-game-tools">
-        <button class="racing-fullscreen" type="button" aria-pressed="false">ПОЛНЫЙ ЭКРАН</button>
-        <button class="racing-reset" type="button">RESET · +3S</button>
+        <button class="racing-fullscreen" type="button" aria-pressed="false">Полный экран</button>
+        <button class="racing-reset" type="button">Сброс +3 с</button>
       </div>
       <div class="racing-result hidden"></div>
     </div>
@@ -156,7 +156,7 @@ export function renderRacing(container: HTMLElement): () => void {
   const touchControls = new RacingTouchControls(root);
 
   const fullscreen = new RacingFullscreenController(root, (active) => {
-    fullscreenButton.textContent = active ? 'ВЫХОД' : 'ПОЛНЫЙ ЭКРАН';
+    fullscreenButton.textContent = active ? 'Выход' : 'Полный экран';
     fullscreenButton.setAttribute('aria-pressed', String(active));
   });
 
@@ -171,7 +171,7 @@ export function renderRacing(container: HTMLElement): () => void {
     button.innerHTML = `
       <span class="racing-choice-visual">${carSvg(car)}</span>
       <span class="racing-choice-name">${car.name}</span>
-      <span class="racing-choice-meta">MAX ${car.maxSpeed}</span>
+      <span class="racing-choice-meta">Макс. ${car.maxSpeed}</span>
     `;
     carChoices?.appendChild(button);
   }
@@ -184,7 +184,7 @@ export function renderRacing(container: HTMLElement): () => void {
     button.innerHTML = `
       <span class="racing-choice-visual">${trackSvg(track)}</span>
       <span class="racing-choice-name">${track.name}</span>
-      <span class="racing-choice-meta">${track.points.length - 1} КП · ${RACE_LAPS} КРУГА</span>
+      <span class="racing-choice-meta">${track.points.length - 1} точки · ${RACE_LAPS} круга</span>
     `;
     trackChoices?.appendChild(button);
   }
@@ -310,12 +310,12 @@ export function renderRacing(container: HTMLElement): () => void {
     const best = isRecord ? finalTime : previousBest;
     if (best !== null) writeBest(bestKey, best);
     result.innerHTML = `
-      <div class="racing-result-title">ФИНИШ · P${position}</div>
+      <div class="racing-result-title">Финиш · P${position}</div>
       <div class="racing-result-time">${formatTime(finalTime)}</div>
       <div class="racing-result-sub">${isRecord ? 'Новый рекорд!' : `Рекорд: ${formatTime(best ?? finalTime)}`}</div>
       <div class="racing-result-sub">Штрафы: ${race.penalties} · +${race.penaltySeconds}с</div>
-      <button type="button" class="racing-restart">ЕЩЁ РАЗ</button>
-      <button type="button" class="racing-change">СМЕНИТЬ БОЛИД ИЛИ ТРАССУ</button>
+      <button type="button" class="racing-restart">Ещё раз</button>
+      <button type="button" class="racing-change">Сменить болид или трассу</button>
     `;
     result.classList.remove('hidden');
     result.querySelector('.racing-restart')?.addEventListener('click', startRace);
@@ -332,7 +332,7 @@ export function renderRacing(container: HTMLElement): () => void {
     positionElement.textContent = `P${getPosition()}`;
     penaltyElement.textContent = race.penalties > 0
       ? `+${race.penaltySeconds}s · ${race.penalties}`
-      : race.onTrack ? '—' : 'OFF TRACK';
+      : race.onTrack ? '—' : 'Вне трассы';
   };
 
   let previousGamepadShiftUp = false;

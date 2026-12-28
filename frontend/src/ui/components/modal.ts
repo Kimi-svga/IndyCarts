@@ -119,7 +119,7 @@ export class Modal {
         ${card.year ? `<span class="modal-card-year">${card.year}</span>` : ''}
       </div>
       <div class="modal-card-price">
-        💰 ${card.price.toLocaleString('ru-RU')}
+        <iconify-icon icon="lucide:coins" width="14" height="14" aria-hidden="true"></iconify-icon> ${card.price.toLocaleString('ru-RU')}
       </div>
       ${card.count > 1 ? `<div class="modal-card-count">У тебя: ×${card.count}</div>` : ''}
       <div class="modal-actions"></div>

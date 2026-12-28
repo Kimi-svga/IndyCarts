@@ -29,8 +29,8 @@ interface MeData {
 }
 
 const RARITY_LABEL: Record<string, string> = {
-  basic: 'BASIC', rare: 'RARE', epic: 'EPIC', mythic: 'MYTHIC',
-  legendary: 'LEGENDARY', limited: 'LIMITED', season: 'SEASON',
+  basic: 'Basic', rare: 'Rare', epic: 'Epic', mythic: 'Mythic',
+  legendary: 'Legendary', limited: 'Limited', season: 'Season',
 };
 
 export async function renderDropX10(
@@ -40,16 +40,16 @@ export async function renderDropX10(
   const section = document.createElement('section');
   section.className = 'drop-x10';
   section.innerHTML = `
-    <div class="drop-x10-title"><iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon> ДРОП ×10</div>
+    <div class="drop-x10-title"><iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon> Дроп ×10</div>
     <div class="drop-x10-stage" hidden>
       <div class="drop-x10-deck" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <div class="drop-x10-status">СОБИРАЕМ КОЛОДУ...</div>
+      <div class="drop-x10-status">Собираем колоду...</div>
     </div>
     <div class="drop-x10-result" hidden></div>
     <div class="sr-only drop-x10-announcement" role="status" aria-live="polite"></div>
     <button type="button" class="drop-btn drop-x10-btn" disabled>
       <iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon>
-      <span class="drop-x10-btn-label">ЗАГРУЗКА...</span>
+      <span class="drop-x10-btn-label">Загрузка...</span>
     </button>
     <div class="drop-counter drop-x10-counter"></div>
   `;
@@ -67,7 +67,7 @@ export async function renderDropX10(
 
   const updateButton = () => {
     button.disabled = busy || attempts < 10;
-    label.textContent = busy ? 'СОБИРАЕМ КОЛОДУ...' : attempts >= 10 ? 'ДРОП ×10' : 'НУЖНО 10 ПОПЫТОК';
+    label.textContent = busy ? 'Собираем колоду...' : attempts >= 10 ? 'Дроп ×10' : 'Нужно 10 попыток';
     counter.innerHTML = `Для запуска нужно <b>10</b> попыток · сейчас <b>${attempts}</b>`;
   };
 
@@ -147,17 +147,17 @@ export async function renderDropX10Screen(
 
 function renderResult(container: HTMLElement, data: DropX10Response): void {
   const bonuses: string[] = [];
-  if (data.bonus_money > 0) bonuses.push(`💰 +${formatNumber(data.bonus_money)} монет`);
-  if (data.snowflakes_gained > 0) bonuses.push(`❄️ +${data.snowflakes_gained} снежинок`);
+  if (data.bonus_money > 0) bonuses.push(`+${formatNumber(data.bonus_money)} монет`);
+  if (data.snowflakes_gained > 0) bonuses.push(`+${data.snowflakes_gained} снежинок`);
 
   container.innerHTML = `
     <div class="drop-x10-summary">
       <div class="drop-x10-summary-deck" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="drop-x10-summary-body">
-        <div class="drop-x10-summary-title">КОЛОДА СОБРАНА</div>
+        <div class="drop-x10-summary-title">Колода собрана</div>
         <div class="drop-x10-summary-sub">${data.cards.length} карт в колоде</div>
       </div>
-      <div class="drop-x10-summary-value">💰 ${formatNumber(data.total_value)}</div>
+      <div class="drop-x10-summary-value"><iconify-icon icon="lucide:coins" width="16" height="16" aria-hidden="true"></iconify-icon> ${formatNumber(data.total_value)}</div>
     </div>
     ${bonuses.length ? `<div class="drop-x10-bonuses">${bonuses.join(' · ')}</div>` : ''}
     <div class="drop-x10-grid">${data.cards.map(createCard).join('')}</div>
@@ -172,7 +172,7 @@ function createCard(item: DropCardResult, index: number): string {
     ? `<img src="${escapeAttr(card.image_url)}" alt="${escapeHtml(card.name)}" loading="lazy" />`
     : '<iconify-icon icon="lucide:car" width="42" height="42"></iconify-icon>';
   const iw = item.is_iw ? '<span class="drop-x10-card-badge drop-x10-card-iw">IW</span>' : '';
-  const cursed = item.is_cursed ? '<span class="drop-x10-card-badge drop-x10-card-cursed">CURSED</span>' : '';
+  const cursed = item.is_cursed ? '<span class="drop-x10-card-badge drop-x10-card-cursed">Cursed</span>' : '';
   const serial = item.serial !== null
     ? `<div class="drop-x10-card-serial">№ ${item.serial}${card.max_supply ? ` / ${card.max_supply}` : ''}</div>`
     : '';
@@ -183,7 +183,7 @@ function createCard(item: DropCardResult, index: number): string {
       <div class="drop-x10-card-name" title="${escapeAttr(card.name)}">${escapeHtml(card.name)}</div>
       <div class="drop-x10-card-meta">
         <span class="drop-x10-card-rarity ${rarity}">${escapeHtml(RARITY_LABEL[card.rarity] ?? card.rarity)}</span>
-        <span class="drop-x10-card-price">💰 ${formatNumber(card.price)}</span>
+        <span class="drop-x10-card-price"><iconify-icon icon="lucide:coins" width="12" height="12" aria-hidden="true"></iconify-icon> ${formatNumber(card.price)}</span>
       </div>
       ${serial}
     </article>

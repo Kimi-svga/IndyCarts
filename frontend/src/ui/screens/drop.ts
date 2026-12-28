@@ -32,13 +32,13 @@ interface MeData {
 }
 
 const RARITY_LABEL: Record<string, string> = {
-  basic: 'BASIC',
-  rare: 'RARE',
-  epic: 'EPIC',
-  mythic: 'MYTHIC',
-  legendary: 'LEGENDARY',
-  limited: 'LIMITED',
-  season: 'SEASON',
+  basic: 'Basic',
+  rare: 'Rare',
+  epic: 'Epic',
+  mythic: 'Mythic',
+  legendary: 'Legendary',
+  limited: 'Limited',
+  season: 'Season',
 };
 
 export async function renderDrop(
@@ -51,7 +51,7 @@ export async function renderDrop(
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:gift" width="18" height="18"></iconify-icon>
-    ДРОП КАРТ
+    Дроп карт
   `;
   container.appendChild(title);
 
@@ -72,7 +72,7 @@ export async function renderDrop(
   btn.id = 'drop-btn';
   btn.innerHTML = `
     <iconify-icon icon="lucide:gift" width="18" height="18"></iconify-icon>
-    <span id="drop-btn-label">ЗАГРУЗКА...</span>
+    <span id="drop-btn-label">Загрузка...</span>
   `;
   container.appendChild(btn);
 
@@ -87,7 +87,7 @@ export async function renderDrop(
     x10Entry.className = 'sub-action drop-x10-entry';
     x10Entry.innerHTML = `
       <iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon>
-      ДРОП ×10 · СОБРАТЬ КОЛОДУ
+      Дроп ×10 · собрать колоду
     `;
     x10Entry.addEventListener('click', onOpenX10);
     container.appendChild(x10Entry);
@@ -103,7 +103,7 @@ export async function renderDrop(
       const btnEl = document.getElementById('drop-btn') as HTMLButtonElement | null;
 
       if (label) {
-        label.textContent = me.daily_attempts > 0 ? 'ДРОПНУТЬ' : 'НЕТ ПОПЫТОК';
+        label.textContent = me.daily_attempts > 0 ? 'Дропнуть' : 'Нет попыток';
       }
       if (counterEl) {
         counterEl.innerHTML = `Осталось сегодня: <b>${me.daily_attempts}</b> попыток`;
@@ -130,7 +130,7 @@ export async function renderDrop(
     const resultEl = document.getElementById('drop-result');
     const label = document.getElementById('drop-btn-label');
 
-    if (label) label.textContent = 'ПРИЗЫВ...';
+    if (label) label.textContent = 'Призыв...';
     if (resultEl) resultEl.classList.remove('visible');
 
     // ─── Анимация призыва ───
@@ -168,7 +168,7 @@ export async function renderDrop(
     if (errorMsg || !data) {
       showToast(errorMsg ?? 'Ошибка', 'error');
       btnEl.disabled = false;
-      if (label) label.textContent = 'ДРОПНУТЬ';
+      if (label) label.textContent = 'Дропнуть';
       await updateCounter();
       return;
     }
@@ -176,13 +176,13 @@ export async function renderDrop(
     const card = data.card;
     const isCursed = data.is_cursed === true;
     const rarityLabel = RARITY_LABEL[card.rarity] ?? card.rarity;
-    const iwText = data.is_iw ? '<div class="drop-iw">⭐ INDY WINNER!</div>' : '';
-    const cursedTag = isCursed ? '<div class="cursed-tag">👻 Cursed</div>' : '';
+    const iwText = data.is_iw ? '<div class="drop-iw">Indy Winner!</div>' : '';
+    const cursedTag = isCursed ? '<div class="cursed-tag">Cursed</div>' : '';
     const serialText = data.serial
       ? `<div class="drop-serial">№ ${data.serial}${card.max_supply ? ` / ${card.max_supply}` : ''}</div>`
       : '';
     const bonusText = data.bonus_money > 0
-      ? `<div class="drop-bonus">💰 +${data.bonus_money} монет</div>`
+      ? `<div class="drop-bonus">+${data.bonus_money} монет</div>`
       : '';
 
     if (resultEl) {
@@ -200,7 +200,7 @@ export async function renderDrop(
         <div class="drop-card-rarity ${card.rarity}">${rarityLabel}</div>
         ${iwText}
         ${serialText}
-        <div class="drop-card-price">💰 ${card.price.toLocaleString('ru-RU')}</div>
+        <div class="drop-card-price"><iconify-icon icon="lucide:coins" width="14" height="14" aria-hidden="true"></iconify-icon> ${card.price.toLocaleString('ru-RU')}</div>
         ${bonusText}
       `;
       resultEl.classList.add('visible');

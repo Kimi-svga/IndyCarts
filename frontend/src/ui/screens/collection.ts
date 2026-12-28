@@ -19,13 +19,13 @@ interface CardItem {
 }
 
 const RARITY_LABEL: Record<string, string> = {
-  basic: 'BASIC',
-  rare: 'RARE',
-  epic: 'EPIC',
-  mythic: 'MYTHIC',
-  legendary: 'LEGENDARY',
-  limited: 'LIMITED',
-  season: 'SEASON',
+  basic: 'Basic',
+  rare: 'Rare',
+  epic: 'Epic',
+  mythic: 'Mythic',
+  legendary: 'Legendary',
+  limited: 'Limited',
+  season: 'Season',
 };
 
 export async function renderCollection(container: HTMLElement): Promise<void> {
@@ -34,7 +34,7 @@ export async function renderCollection(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon>
-    КОЛЛЕКЦИЯ
+    Коллекция
   `;
   container.appendChild(title);
 

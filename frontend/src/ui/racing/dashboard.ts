@@ -37,7 +37,7 @@ export class RacingDashboard {
     this.speedElement.textContent = String(speedKmh);
     this.rpmElement.textContent = String(rpm);
     this.gearElement.textContent = getGearLabel(state);
-    this.transmissionElement.textContent = state.transmission === 'manual' ? 'МКПП' : 'АКПП';
+    this.transmissionElement.textContent = state.transmission === 'manual' ? 'Механика' : 'Авто';
     this.manualControls.classList.toggle('hidden', state.transmission !== 'manual');
     this.setNeedle(this.speedNeedle, speedRatio);
     this.setNeedle(this.tachNeedle, rpmRatio);

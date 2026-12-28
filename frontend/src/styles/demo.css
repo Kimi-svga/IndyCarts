@@ -3,7 +3,6 @@
 html,
 body {
   background: var(--bg);
-  background-image: var(--bg-gradient);
 }
 
 #app {
@@ -99,14 +98,6 @@ body {
   font-weight: 400;
 }
 
-body.winter .hdr-word span {
-  background: repeating-linear-gradient(45deg, #e63946 0px, #e63946 4px, #ffffff 4px, #ffffff 8px);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 800;
-}
-
 .hdr-actions {
   display: flex;
   align-items: center;
@@ -164,7 +155,6 @@ body.winter .hdr-word span {
   font-weight: 700;
   letter-spacing: 1.5px;
   color: var(--text-mute);
-  text-transform: uppercase;
   margin-bottom: 6px;
 }
 
@@ -254,18 +244,6 @@ body.winter .hdr-word span {
   padding: 16px;
 }
 
-.tile-drop::before {
-  content: '';
-  position: absolute;
-  top: -40px;
-  right: -40px;
-  width: 120px;
-  height: 120px;
-  background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
-  opacity: 0.6;
-  pointer-events: none;
-}
-
 .td-top {
   display: flex;
   align-items: flex-start;
@@ -282,7 +260,6 @@ body.winter .hdr-word span {
   font-weight: 700;
   letter-spacing: 1.2px;
   color: var(--text-mute);
-  text-transform: uppercase;
 }
 
 .td-icon {
@@ -493,7 +470,6 @@ body.winter .hdr-word span {
   font-weight: 700;
   letter-spacing: 1.2px;
   color: var(--text-mute);
-  text-transform: uppercase;
   margin-bottom: 12px;
 }
 
@@ -610,7 +586,6 @@ body.winter .hdr-word span {
   border: 1px solid var(--glass-border);
   border-bottom: none;
   border-radius: 18px 18px 0 0;
-  box-shadow: var(--glass-shadow);
   z-index: 100;
   flex-shrink: 0;
 }
@@ -671,7 +646,6 @@ body.winter .hdr-word span {
   font-size: 8px;
   letter-spacing: 1.5px;
   color: var(--text-mute);
-  text-transform: uppercase;
   opacity: 0.65;
   background: transparent;
 }
@@ -811,7 +785,6 @@ body.winter .hdr-word span {
   font-weight: 700;
   letter-spacing: 1.2px;
   color: var(--text-mute);
-  text-transform: uppercase;
 }
 
 .sub-content .info-row {
@@ -893,7 +866,6 @@ body.winter .hdr-word span {
   font-weight: 700;
   letter-spacing: 1.2px;
   color: var(--text-mute);
-  text-transform: uppercase;
 }
 
 .sub-content .secondary-btn {

@@ -42,11 +42,8 @@
   min-width: 18px;
   height: 18px;
   border-radius: 9px;
-  background: linear-gradient(180deg, #ff3b30 0%, #dc2626 100%);
+  background: var(--red);
   border: 2px solid var(--bg);
-  box-shadow:
-    0 2px 8px rgba(239, 68, 68, 0.5),
-    0 0 0 0 rgba(239, 68, 68, 0.4);
   color: #fff;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -55,7 +52,6 @@
   align-items: center;
   justify-content: center;
   padding: 0 5px;
-  animation: dotPulse 2s ease-in-out infinite;
 }
 
 .app-header-btn.notif-btn .notif-dot.hidden {
@@ -64,19 +60,6 @@
 
 .app-header-btn.notif-btn .notif-dot.just-arrived {
   animation: dotBurst 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes dotPulse {
-  0%, 100% {
-    box-shadow:
-      0 2px 8px rgba(239, 68, 68, 0.5),
-      0 0 0 0 rgba(239, 68, 68, 0.4);
-  }
-  50% {
-    box-shadow:
-      0 2px 8px rgba(239, 68, 68, 0.7),
-      0 0 0 8px rgba(239, 68, 68, 0);
-  }
 }
 
 @keyframes dotBurst {
@@ -133,23 +116,6 @@
     opacity 0.25s ease;
 }
 
-/* Световой блик сверху */
-.push-banner::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    transparent 100%
-  );
-  pointer-events: none;
-  border-radius: 18px 18px 0 0;
-}
-
 .push-banner.visible {
   transform: translateY(0) scale(1);
   opacity: 1;
@@ -177,9 +143,6 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
-.push-icon iconify-icon {
-  filter: drop-shadow(0 0 8px currentColor);
-}
 
 .push-body {
   flex: 1;
@@ -264,23 +227,6 @@
   animation: notifSheetIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
-/* Световой блик сверху sheet */
-.notif-sheet::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 80px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.06) 0%,
-    transparent 100%
-  );
-  pointer-events: none;
-  border-radius: 24px 24px 0 0;
-}
-
 @keyframes notifSheetIn {
   from { transform: translateY(100%); }
   to   { transform: translateY(0); }
@@ -318,12 +264,10 @@
   font-weight: 800;
   letter-spacing: 1px;
   color: var(--text);
-  text-transform: uppercase;
 }
 
 .notif-header-title iconify-icon {
   color: var(--accent);
-  filter: drop-shadow(0 0 8px var(--accent));
 }
 
 .notif-clear-btn {
@@ -446,25 +390,9 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
-.notif-item-icon::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
 .notif-item-icon iconify-icon {
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 0 6px currentColor);
 }
 
 /* Тело */
@@ -527,7 +455,6 @@
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--text);
-  text-transform: uppercase;
 }
 
 .notif-empty-sub {
@@ -543,37 +470,37 @@
 
 .notif-type-broadcast { color: #3b82f6; }
 .notif-type-broadcast .notif-item-bar {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background: #3b82f6;
 }
 
 .notif-type-pvp { color: #f97316; }
 .notif-type-pvp .notif-item-bar {
-  background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+  background: #f97316;
 }
 
 .notif-type-trade { color: #8b5cf6; }
 .notif-type-trade .notif-item-bar {
-  background: linear-gradient(180deg, #8b5cf6 0%, #7c3aed 100%);
+  background: #8b5cf6;
 }
 
 .notif-type-clan { color: #fbbf24; }
 .notif-type-clan .notif-item-bar {
-  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  background: #fbbf24;
 }
 
 .notif-type-auction { color: #d4a017; }
 .notif-type-auction .notif-item-bar {
-  background: linear-gradient(180deg, #d4a017 0%, #a16207 100%);
+  background: #d4a017;
 }
 
 .notif-type-support { color: #28c840; }
 .notif-type-support .notif-item-bar {
-  background: linear-gradient(180deg, #28c840 0%, #16a34a 100%);
+  background: #28c840;
 }
 
 .notif-type-system { color: #ef4444; }
 .notif-type-system .notif-item-bar {
-  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  background: #ef4444;
 }
 
 

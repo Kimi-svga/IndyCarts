@@ -29,7 +29,7 @@ export function openCardModal(
       icon: 'lucide:info',
       onClick: () => {
         showToast(
-          `${card.name}\n${card.rarity}\n${card.team ?? '—'} · ${card.year ?? '—'}\n💰 ${card.price.toLocaleString('ru-RU')}\n×${card.count}`,
+          `${card.name}\n${card.rarity}\n${card.team ?? '—'} · ${card.year ?? '—'}\n${card.price.toLocaleString('ru-RU')} монет\n×${card.count}`,
           'info',
         );
       },
@@ -75,7 +75,7 @@ function openGiftModal(card: CardData, onUpdate: () => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">🎁 Подарить карту</div>
+    <div class="modal-title">Подарить карту</div>
     <div class="modal-subtitle">${card.name}</div>
     <input
       type="text"

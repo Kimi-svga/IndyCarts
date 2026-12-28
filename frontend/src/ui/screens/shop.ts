@@ -26,7 +26,7 @@ export async function renderShop(container: HTMLElement, router: Router): Promis
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:shopping-cart" width="18" height="18"></iconify-icon>
-    МАГАЗИН
+    Магазин
   `;
   container.appendChild(title);
 
@@ -52,15 +52,15 @@ export async function renderShop(container: HTMLElement, router: Router): Promis
       <div class="info-card">
         <div class="info-card-title">
           <iconify-icon icon="lucide:gift" width="18" height="18"></iconify-icon>
-          ПОПЫТКИ
+          Попытки
         </div>
         <div class="info-row"><span class="info-row-label">Курс</span><span class="info-row-value">${info.coin_per_attempt} монет / попытка</span></div>
         <div class="info-row"><span class="info-row-label">Куплено сегодня</span><span class="info-row-value">${info.shop_attempts_today} / ${info.max_attempts_per_day}</span></div>
         <div class="info-row"><span class="info-row-label">Баланс</span><span class="info-row-value gold">${info.balance.toLocaleString('ru-RU')}</span></div>
         <div class="shop-actions">
-          <button class="shop-btn" data-amount="2">🎴 2 попытки</button>
-          <button class="shop-btn" data-amount="5">🎴 5 попыток</button>
-          <button class="shop-btn" data-amount="10">🎴 10 попыток</button>
+          <button class="shop-btn" data-amount="2">2 попытки</button>
+          <button class="shop-btn" data-amount="5">5 попыток</button>
+          <button class="shop-btn" data-amount="10">10 попыток</button>
         </div>
       </div>
 
@@ -69,14 +69,14 @@ export async function renderShop(container: HTMLElement, router: Router): Promis
           <iconify-icon icon="lucide:gem" width="18" height="18"></iconify-icon>
           INDY+
         </div>
-        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.plus_duration_days} дн. · ${info.plus_price_stars} ⭐ / ${info.plus_price_coins.toLocaleString('ru-RU')}</span></div>
-        <div class="info-row"><span class="info-row-label">Год · −${info.plus_annual_discount_percent}%</span><span class="info-row-value gold">${info.plus_annual_duration_days} дн. · ${info.plus_annual_price_stars} ⭐ / ${info.plus_annual_price_coins.toLocaleString('ru-RU')}</span></div>
+        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.plus_duration_days} дн., ${info.plus_price_stars} звёзд или ${info.plus_price_coins.toLocaleString('ru-RU')} монет</span></div>
+        <div class="info-row"><span class="info-row-label">Год · −${info.plus_annual_discount_percent}%</span><span class="info-row-value gold">${info.plus_annual_duration_days} дн., ${info.plus_annual_price_stars} звёзд или ${info.plus_annual_price_coins.toLocaleString('ru-RU')} монет</span></div>
         <div class="shop-plus-info">
-          +5 попыток в день · ×1.2 PvP · 7% роялти · 5% аукцион
+          +5 попыток в день, ×1.2 PvP, 7% роялти, 5% аукцион
         </div>
         <div class="shop-actions">
           <button class="shop-btn primary" id="shop-plus">
-            ⭐ ОТКРЫТЬ INDY+
+            Открыть Indy+
           </button>
         </div>
       </div>
@@ -96,7 +96,7 @@ export async function renderShop(container: HTMLElement, router: Router): Promis
             '/api/shop/attempts',
             { method: 'POST', body: JSON.stringify({ attempts: amount }) },
           );
-          showToast(`✅ +${res.attempts} попыток за ${res.cost} монет`, 'success');
+          showToast(`+${res.attempts} попыток за ${res.cost} монет`, 'success');
           await render();
         } catch (e) {
           const err = e as { message?: string };
