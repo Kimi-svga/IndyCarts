@@ -1,12 +1,11 @@
 """Кланы: Кубок, Норма, Спонсоры, Управление, Вклады (исправленный)."""
 
-from datetime import datetime
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from backend.bot.keyboards.clan import (
     ClanMenu, get_clan_menu, get_create_cancel, get_create_confirm,
@@ -16,16 +15,20 @@ from backend.bot.keyboards.clan import (
 from backend.bot.keyboards.main import MainMenu
 from backend.bot.utils.stable import safe_answer, safe_render
 from backend.core.constants import (
-    CLAN_DAILY_TASKS, CLAN_MAX_LEVEL, CLAN_ROLE_EMOJI,
-    CLAN_ROLE_NAMES, CLAN_SPONSORS,
+    CLAN_BADGES, CLAN_BOOSTS, CLAN_MAX_LEVEL, CLAN_ROLE_EMOJI,
+    CLAN_ROLE_NAMES, CLAN_SPONSORS, CLAN_UPGRADES,
 )
 from backend.core.logger import setup_logger
-from backend.db.models import Clan, ClanMember, User
+from backend.db.models import Clan, User
 from backend.db.session import AsyncSessionLocal
 from backend.services.clan import (
-    accept_invite, create_invite, decline_invite, deposit,
-    get_clan_member_count, get_clan_members, get_pending_invites,
-    get_user_clan, kick_member, leave_clan, search_clans,
+    accept_invite, award_clan_score, create_clan, create_invite, decline_invite,
+    deposit, get_clan_member_count, get_clan_members, get_pending_invites,
+    get_user_clan, join_clan, kick_member, leave_clan, search_clans,
+)
+from backend.services.clan_update import (
+    buy_clan_boost, claim_daily_norm, get_cup_info, get_daily_norm,
+    get_racing_profile, update_clan_settings, upgrade_clan, upgrade_racing_part,
 )
 
 router = Router()
@@ -37,6 +40,9 @@ class ClanState(StatesGroup):
     waiting_deposit = State()
     waiting_invite = State()
     waiting_search = State()
+    waiting_settings_name = State()
+    waiting_settings_tag = State()
+    waiting_settings_description = State()
 
 
 # ═════════════════════════════════════════════
@@ -75,9 +81,10 @@ async def cb_clans(query: CallbackQuery, state: FSMContext) -> None:
             f"📝 <i>{clan.description or 'Без описания'}</i>\n\n"
             f"⭐ Уровень: <b>{clan.level}</b>/{CLAN_MAX_LEVEL}\n"
             f"📈 XP: <b>{clan.xp:,}</b>\n"
-            f"🏆 Очки недели: <b>{clan.weekly_score}</b>\n"
-            f"💰 Бюджет: <b>{clan.treasury:,}</b>\n"
+            f"🏆 Очки сезона: <b>{clan.weekly_score}</b>\n"
+            f"💰 Казна: <b>{clan.treasury:,}</b>\n"
             f"👥 Состав: <b>{count}</b>\n"
+            f"🔧 Улучшения: гараж {clan.garage_level or 0}, aero {clan.aerodynamics_level or 0}, мотор {clan.engine_level or 0}\n"
             f"🤝 Спонсор: <b>{clan.sponsor_name}</b>\n\n"
             f"👤 Твоя роль: {CLAN_ROLE_EMOJI.get(member.role, '👤')} {CLAN_ROLE_NAMES.get(member.role, member.role)}"
         )
@@ -127,19 +134,11 @@ async def cb_create_confirm(query: CallbackQuery, state: FSMContext) -> None:
 
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
-        existing, _ = await get_user_clan(session, user.id)
-        if existing:
-            return await safe_render(query, "❌ Ты уже в клане", get_clan_menu("member"))
-        
-        dup = (await session.execute(select(Clan).where((Clan.name == data["name"]) | (Clan.tag == data["tag"])))).scalar_one_or_none()
-        if dup:
-            return await safe_render(query, "❌ Название или тег заняты", get_no_clan_menu())
-
-        clan = Clan(name=data["name"], tag=data["tag"], owner_id=user.id, weekly_score=0, sponsor_name=CLAN_SPONSORS[1]["name"])
-        session.add(clan)
-        await session.flush()
-        session.add(ClanMember(clan_id=clan.id, user_id=user.id, role="leader"))
-        await session.commit()
+        result = await create_clan(
+            session, user, data["name"], data["tag"],
+        )
+        if not result.ok:
+            return await safe_render(query, f"❌ {result.reason}", get_no_clan_menu())
 
     await safe_render(query, "🎉 <b>Команда создана!</b>", get_clan_menu("leader"))
 
@@ -177,48 +176,72 @@ async def cb_daily(query: CallbackQuery) -> None:
     await safe_answer(query)
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
-        clan, member = await get_user_clan(session, user.id)
-        if not clan:
+        data = await get_daily_norm(session, user.id)
+        if data is None:
             return await safe_render(query, "❌ Ты не в клане", get_no_clan_menu())
 
-        today = datetime.utcnow().date()
-        if member.last_daily_reset is None or member.last_daily_reset.date() < today:
-            member.daily_score = 0
-            member.last_daily_reset = datetime.utcnow()
-            await session.commit()
-
-    text = "📋 <b>Суточная норма команды</b>\n\n"
-    for _, task in CLAN_DAILY_TASKS.items():
-        text += f"• {task['name']} (макс. {task['score']} очков)\n"
-    text += f"\n🔥 Твой вклад сегодня: <b>{member.daily_score}</b> очков\n🏆 Очки идут в общую копилку команды."
+    text = "📋 <b>Суточная норма</b>\n\n"
+    for task in data["tasks"]:
+        mark = "✅" if task["completed"] else "⏳"
+        text += (
+            f"{mark} {task['name']}: {task['progress']}/{task['limit']} "
+            f"(+{task['points']} очков)\n"
+        )
+    text += (
+        f"\n🔥 Заработано сегодня: <b>{data['daily_score']}</b> очков\n"
+        f"🏆 Сезонный кубок: {data['claimed_points'] if data['claimed'] else 0} очков получено"
+    )
     b = InlineKeyboardBuilder()
+    if data["can_claim"]:
+        b.button(text="🎁 Получить норму", callback_data=ClanMenu(action="daily_claim").pack())
     b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
+    b.adjust(1)
     await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "daily_claim"))
+async def cb_daily_claim(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        result = await claim_daily_norm(session, user.id)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(
+        query,
+        f"✅ Суточная норма получена: <b>+{result.data['points']}</b> очков в кубок",
+        get_clan_menu("member"),
+    )
 
 
 @router.callback_query(ClanMenu.filter(F.action == "cup"))
 async def cb_cup(query: CallbackQuery) -> None:
     await safe_answer(query)
-    await safe_render(query, "🏆 <b>Кубок Конструкторов</b>\n\nСоревнование команд по очкам за неделю.\nТоп-10 получают награды.", get_cup_menu())
+    async with AsyncSessionLocal() as session:
+        info = await get_cup_info(session)
+    season = info["season"]
+    text = (
+        f"🏆 <b>Кубок Конструкторов S{season['number']}</b>\n\n"
+        f"Сезон: 30 дней · осталось <b>{season['days_left']}</b> дней\n"
+        "Ежедневная норма переносится в общий сезонный счёт.\n"
+        "Топ-10 получает награды при завершении сезона."
+    )
+    await safe_render(query, text, get_cup_menu())
+
 
 @router.callback_query(ClanMenu.filter(F.action == "cup_top"))
 async def cb_cup_top(query: CallbackQuery) -> None:
     await safe_answer(query)
     async with AsyncSessionLocal() as session:
-        top = (await session.execute(
-            select(Clan, func.count(ClanMember.id).label("cnt"))
-            .join(ClanMember, Clan.id == ClanMember.clan_id)
-            .where(Clan.is_active == True)
-            .group_by(Clan.id)
-            .order_by(Clan.weekly_score.desc())
-            .limit(10)
-        )).all()
-
-    text = "🏆 <b>Топ-10 команд (Неделя)</b>\n\n"
+        info = await get_cup_info(session)
+    text = f"🏆 <b>Топ-10 · сезон S{info['season']['number']}</b>\n\n"
     medals = ["🥇", "🥈", "🥉"]
-    for i, (c, _) in enumerate(top):
-        medal = medals[i] if i < 3 else f"{i + 1}."
-        text += f"{medal} <b>[{c.tag}]</b> {c.name} — {c.weekly_score} оч.\n"
+    if not info["top"]:
+        text += "Пока нет активных кланов."
+    for clan in info["top"]:
+        index = clan["position"]
+        medal = medals[index - 1] if index <= 3 else f"{index}."
+        text += f"{medal} <b>[{clan['tag']}]</b> {clan['name']} — {clan['score']} оч.\n"
     b = InlineKeyboardBuilder()
     b.button(text="🔙 Назад", callback_data=ClanMenu(action="cup").pack())
     await safe_render(query, text, b.as_markup())
@@ -229,6 +252,8 @@ async def cb_sponsor(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
         clan, _ = await get_user_clan(session, user.id)
+        if clan is None:
+            return await safe_render(query, "❌ Ты не в клане", get_no_clan_menu())
     
     text = f"🤝 <b>Спонсоры команды</b>\n\nТекущий: <b>{clan.sponsor_name}</b>\n\n"
     for lvl, data in CLAN_SPONSORS.items():
@@ -261,19 +286,24 @@ async def handle_deposit(message: Message, state: FSMContext) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
         
-        # ИСПРАВЛЕНО: result - это ClanResult, а не кортеж
         result = await deposit(session, user, amount)
         if not result.ok:
             return await message.answer(f"❌ {result.reason}")
+        pts = await award_clan_score(session, user.id, "deposit", amount)
+        rewards = result.data.get("level_up_rewards", [])
+        reward_text = ""
+        if rewards:
+            reward_text = "\n🎉 Награды за уровень: " + ", ".join(
+                f"+{item['money']:,} монет, +{item['attempts']} попыток"
+                for item in rewards
+            )
 
-        clan, member = await get_user_clan(session, user.id)
-        task = CLAN_DAILY_TASKS["deposit"]
-        pts = min(task["score"], int(amount / task["limit"] * task["score"]))
-        member.daily_score += pts
-        clan.weekly_score += pts
-        await session.commit()
-
-    await message.answer(f"✅ Внесено {amount:,} монет!\n📈 Команда получила +{pts} очков.", parse_mode="HTML")
+    await message.answer(
+        f"✅ Внесено {amount:,} монет!\n"
+        f"📋 Прогресс суточной нормы: +{pts} очков.\n"
+        "Забери норму в разделе «Суточная норма»." + reward_text,
+        parse_mode="HTML",
+    )
 
 
 @router.callback_query(ClanMenu.filter(F.action == "leaderboard"))
@@ -316,6 +346,8 @@ async def cb_members_view(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
         clan, _ = await get_user_clan(session, user.id)
+        if clan is None:
+            return await safe_render(query, "❌ Ты не в клане", get_no_clan_menu())
         members = await get_clan_members(session, clan.id)
 
     text = f"👥 <b>Состав [{clan.tag}]</b>\n\n"
@@ -333,7 +365,7 @@ async def cb_manage(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
         clan, member = await get_user_clan(session, user.id)
-    if not clan or member.role not in ("leader", "officer"):
+    if not clan or member is None or member.role not in ("leader", "officer"):
         return await safe_answer(query, "⛔ Нет доступа", show_alert=True)
     await safe_render(query, f"⚙️ <b>Управление [{clan.tag}]</b>", get_manage_menu(member.role))
 
@@ -351,7 +383,7 @@ async def handle_invite(message: Message, state: FSMContext) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
         clan, member = await get_user_clan(session, user.id)
-        if member.role not in ("leader", "officer"):
+        if clan is None or member is None or member.role not in ("leader", "officer"):
             return await message.answer("❌ Нет прав")
 
         target = (await session.execute(select(User).where(User.username_normalized == target_name))).scalar_one_or_none()
@@ -400,7 +432,7 @@ async def cb_disband_confirm(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
         clan, member = await get_user_clan(session, user.id)
-        if not clan or member.role != "leader":
+        if not clan or member is None or member.role != "leader":
             return await safe_answer(query, "⛔ Только лидер", show_alert=True)
         clan.is_active = False
         await session.commit()
@@ -424,3 +456,284 @@ async def cb_kick_confirm(query: CallbackQuery, callback_data: ClanMenu) -> None
             return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
             
     await safe_render(query, "✅ Участник исключён", get_manage_menu(member.role))
+
+
+@router.callback_query(ClanMenu.filter(F.action == "list"))
+async def cb_clan_list(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        clans = (await session.execute(
+            select(Clan)
+            .where(Clan.is_active == True)
+            .order_by(Clan.weekly_score.desc(), Clan.xp.desc())
+            .limit(20)
+        )).scalars().all()
+    b = InlineKeyboardBuilder()
+    for clan in clans:
+        b.button(
+            text=f"[{clan.tag}] {clan.name} · {clan.weekly_score} оч.",
+            callback_data=ClanMenu(action="view_clan", clan_id=clan.id).pack(),
+        )
+    b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
+    b.adjust(1)
+    text = "🏰 <b>Каталог кланов</b>" if clans else "🏰 Активных кланов пока нет."
+    await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "view_clan"))
+async def cb_view_clan(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan = await session.get(Clan, callback_data.clan_id)
+        if clan is None or not clan.is_active:
+            return await safe_answer(query, "❌ Клан не найден", show_alert=True)
+        members = await get_clan_members(session, clan.id)
+        _, current_member = await get_user_clan(session, user.id)
+    text = (
+        f"🏰 <b>[{clan.tag}] {clan.name}</b>\n"
+        f"📝 {clan.description or 'Без описания'}\n\n"
+        f"⭐ Уровень {clan.level} · 🏆 {clan.weekly_score} очков сезона\n"
+        f"👥 Участников: {len(members)} · {'🔓 Открыт' if clan.is_open else '🔒 По приглашениям'}\n\n"
+    )
+    for member, member_user in members:
+        emoji = CLAN_ROLE_EMOJI.get(member.role, "👤")
+        text += f"{emoji} @{member_user.username} — {member.contribution:,}\n"
+    b = InlineKeyboardBuilder()
+    if clan.is_open and current_member is None:
+        b.button(text="➕ Вступить", callback_data=ClanMenu(action="join_clan", clan_id=clan.id).pack())
+    b.button(text="🔙 Каталог", callback_data=ClanMenu(action="list").pack())
+    b.adjust(1)
+    await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "join_clan"))
+async def cb_join_clan(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        result = await join_clan(session, user, callback_data.clan_id)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(query, "✅ Ты вступил в клан", get_clan_menu("member"))
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings"))
+async def cb_settings(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan, member = await get_user_clan(session, user.id)
+        if clan is None or member is None or member.role != "leader":
+            return await safe_answer(query, "⛔ Только лидер", show_alert=True)
+        text = (
+            f"⚙️ <b>Настройки [{clan.tag}]</b>\n\n"
+            f"Название: {clan.name}\nТег: [{clan.tag}]\n"
+            f"Описание: {clan.description or '—'}\n"
+            f"Вступление: {'открыто' if clan.is_open else 'по приглашениям'}\n"
+            f"Значок: {clan.badge}"
+        )
+    b = InlineKeyboardBuilder()
+    b.button(text="✏️ Название", callback_data=ClanMenu(action="settings_name").pack())
+    b.button(text="✏️ Тег", callback_data=ClanMenu(action="settings_tag").pack())
+    b.button(text="📝 Описание", callback_data=ClanMenu(action="settings_description").pack())
+    b.button(text="🔓/🔒 Вступление", callback_data=ClanMenu(action="settings_toggle").pack())
+    b.button(text="🛡 Значок", callback_data=ClanMenu(action="settings_badge").pack())
+    b.button(text="🔙 Управление", callback_data=ClanMenu(action="manage").pack())
+    b.adjust(2, 2, 2, 1, 1)
+    await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings_toggle"))
+async def cb_settings_toggle(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan, member = await get_user_clan(session, user.id)
+        if clan is None or member is None or member.role != "leader":
+            return await safe_answer(query, "⛔ Только лидер", show_alert=True)
+        result = await update_clan_settings(session, user, is_open=not clan.is_open)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(query, "✅ Настройки сохранены", get_manage_menu("leader"))
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings_badge"))
+async def cb_settings_badge(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan, member = await get_user_clan(session, user.id)
+        if clan is None or member is None or member.role != "leader":
+            return await safe_answer(query, "⛔ Только лидер", show_alert=True)
+        next_badge = CLAN_BADGES[(CLAN_BADGES.index(clan.badge) + 1) % len(CLAN_BADGES)] if clan.badge in CLAN_BADGES else CLAN_BADGES[0]
+        result = await update_clan_settings(session, user, badge=next_badge)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(query, f"✅ Значок изменён: {next_badge}", get_manage_menu("leader"))
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings_name"))
+async def cb_settings_name(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    await state.set_state(ClanState.waiting_settings_name)
+    await safe_render(query, "✏️ Введи новое название клана:", get_create_cancel())
+
+
+@router.message(ClanState.waiting_settings_name, F.text)
+async def handle_settings_name(message: Message, state: FSMContext) -> None:
+    name = message.text.strip()
+    await state.clear()
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        result = await update_clan_settings(session, user, name=name)
+        if not result.ok:
+            return await message.answer(f"❌ {result.reason}")
+    await message.answer("✅ Название обновлено")
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings_tag"))
+async def cb_settings_tag(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    await state.set_state(ClanState.waiting_settings_tag)
+    await safe_render(query, "✏️ Введи новый тег (2–4 буквы):", get_create_cancel())
+
+
+@router.message(ClanState.waiting_settings_tag, F.text)
+async def handle_settings_tag(message: Message, state: FSMContext) -> None:
+    tag = message.text.strip().upper()
+    await state.clear()
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        result = await update_clan_settings(session, user, tag=tag)
+        if not result.ok:
+            return await message.answer(f"❌ {result.reason}")
+    await message.answer("✅ Тег обновлён")
+
+
+@router.callback_query(ClanMenu.filter(F.action == "settings_description"))
+async def cb_settings_description(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    await state.set_state(ClanState.waiting_settings_description)
+    await safe_render(query, "📝 Введи описание клана (до 200 символов):", get_create_cancel())
+
+
+@router.message(ClanState.waiting_settings_description, F.text)
+async def handle_settings_description(message: Message, state: FSMContext) -> None:
+    description = message.text.strip()
+    await state.clear()
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        result = await update_clan_settings(session, user, description=description)
+        if not result.ok:
+            return await message.answer(f"❌ {result.reason}")
+    await message.answer("✅ Описание обновлено")
+
+
+@router.callback_query(ClanMenu.filter(F.action == "upgrades"))
+async def cb_upgrades(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan, member = await get_user_clan(session, user.id)
+        if clan is None or member is None or member.role != "leader":
+            return await safe_answer(query, "⛔ Только лидер", show_alert=True)
+        text = f"🔧 <b>Улучшения [{clan.tag}]</b>\n💰 Казна: {clan.treasury:,}\n\n"
+        for key, config in CLAN_UPGRADES.items():
+            current = getattr(clan, f"{key}_level", 0) or 0
+            cost = config["base_cost"] * (current + 1)
+            text += f"• {config['name']} {current}/{config['max_level']} — {config['description']}; следующий: {cost:,}\n"
+    b = InlineKeyboardBuilder()
+    for key, config in CLAN_UPGRADES.items():
+        b.button(text=f"⬆ {config['name']}", callback_data=ClanMenu(action="upgrade_buy", value=key).pack())
+    b.button(text="🔙 Управление", callback_data=ClanMenu(action="manage").pack())
+    b.adjust(1)
+    await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "upgrade_buy"))
+async def cb_upgrade_buy(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        result = await upgrade_clan(session, user, callback_data.value)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(query, "✅ Улучшение куплено", get_manage_menu("leader"))
+
+
+@router.callback_query(ClanMenu.filter(F.action == "boosts"))
+async def cb_boosts(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        clan, member = await get_user_clan(session, user.id)
+        if clan is None or member is None or member.role not in ("leader", "officer"):
+            return await safe_answer(query, "⛔ Нет прав", show_alert=True)
+        text = f"🚀 <b>Бусты клана</b>\n💰 Казна: {clan.treasury:,}\n\n"
+        for key, config in CLAN_BOOSTS.items():
+            text += f"• {config['name']} — {config['description']}; {config['cost']:,} монет, {config['duration_days']} дней\n"
+        if clan.boost_type and clan.boost_ends_at:
+            text += f"\nАктивный: {clan.boost_type} до {clan.boost_ends_at:%d.%m.%Y %H:%M}"
+    b = InlineKeyboardBuilder()
+    for key, config in CLAN_BOOSTS.items():
+        b.button(text=f"🚀 {config['name']}", callback_data=ClanMenu(action="boost_buy", value=key).pack())
+    b.button(text="🔙 Управление", callback_data=ClanMenu(action="manage").pack())
+    b.adjust(1)
+    await safe_render(query, text, b.as_markup())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "boost_buy"))
+async def cb_boost_buy(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        result = await buy_clan_boost(session, user, callback_data.value)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await safe_render(query, "✅ Буст куплен", get_manage_menu("leader"))
+
+
+def _garage_keyboard() -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    b.button(text="🏎 Прокачать болид", callback_data=ClanMenu(action="garage_upgrade", value="bolide").pack())
+    b.button(text="🏁 Прокачать пилота", callback_data=ClanMenu(action="garage_upgrade", value="pilot").pack())
+    b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
+    b.adjust(1)
+    return b.as_markup()
+
+
+async def _show_garage(query: CallbackQuery) -> None:
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        profile = await get_racing_profile(session, user.id)
+    bolide = profile["bolide"]
+    pilot = profile["pilot"]
+    text = (
+        f"🏎 <b>Мой гараж</b>\n\n"
+        f"⚡ Сила состава: <b>{profile['power']}</b>\n\n"
+        f"🏎 {bolide['name']}: ур. <b>{bolide['level']}</b>/{bolide['max_level']}\n"
+        f"Следующая прокачка: {bolide['upgrade_cost']:,} монет\n\n"
+        f"🏁 {pilot['name']}: ур. <b>{pilot['level']}</b>/{pilot['max_level']}\n"
+        f"Следующая прокачка: {pilot['upgrade_cost']:,} монет\n\n"
+        "Прокачка списывается с казны клана, а без клана — с личного баланса.\n"
+        "Сила болида и пилота увеличивает награды за уровни клана."
+    )
+    await safe_render(query, text, _garage_keyboard())
+
+
+@router.callback_query(ClanMenu.filter(F.action == "garage"))
+async def cb_garage(query: CallbackQuery) -> None:
+    await safe_answer(query)
+    await _show_garage(query)
+
+
+@router.callback_query(ClanMenu.filter(F.action == "garage_upgrade"))
+async def cb_garage_upgrade(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        result = await upgrade_racing_part(session, user, callback_data.value)
+        if not result.ok:
+            return await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+    await _show_garage(query)

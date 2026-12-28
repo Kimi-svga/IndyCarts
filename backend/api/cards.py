@@ -77,7 +77,7 @@ async def get_card_image(card_id: int):
 @router.post("/drop")
 async def drop_card(user: User = Depends(get_current_user)):
     from backend.services.drop import Drop
-    from backend.services.clan import get_clan_bonuses, get_user_clan
+    from backend.services.clan import award_clan_score, get_clan_bonuses, get_user_clan
 
     async with AsyncSessionLocal() as session:
         user_row = await session.get(User, user.id)
@@ -88,7 +88,7 @@ async def drop_card(user: User = Depends(get_current_user)):
             raise HTTPException(400, "Попытки закончились")
 
         clan, _ = await get_user_clan(session, user_row.id)
-        bonuses = get_clan_bonuses(clan.level) if clan else None
+        bonuses = get_clan_bonuses(clan.level, clan) if clan else None
         drop_bonus = bonuses.drop_bonus if bonuses else 0.0
 
         card, is_iw, is_cursed = await Drop.drop_card_with_bonus(session, drop_bonus)
@@ -117,6 +117,7 @@ async def drop_card(user: User = Depends(get_current_user)):
             user_row.balance += bonus_money
 
         await session.commit()
+        await award_clan_score(session, user_row.id, "drop", 1)
 
         return {
             "ok": True,
@@ -145,7 +146,7 @@ async def drop_card(user: User = Depends(get_current_user)):
 @router.post("/drop/x10")
 async def drop_x10(user: User = Depends(get_current_user)):
     from backend.services.drop import Drop
-    from backend.services.clan import get_clan_bonuses, get_user_clan
+    from backend.services.clan import award_clan_score, get_clan_bonuses, get_user_clan
 
     async with AsyncSessionLocal() as session:
         user_row = (await session.execute(
@@ -161,7 +162,7 @@ async def drop_x10(user: User = Depends(get_current_user)):
             )
 
         clan, _ = await get_user_clan(session, user_row.id)
-        bonuses = get_clan_bonuses(clan.level) if clan else None
+        bonuses = get_clan_bonuses(clan.level, clan) if clan else None
         drop_bonus = bonuses.drop_bonus if bonuses else 0.0
         bonus_money = (
             int(10 * (1 + bonuses.money_bonus)) * 10
@@ -214,6 +215,7 @@ async def drop_x10(user: User = Depends(get_current_user)):
         user_row.snowflakes += 100
         user_row.balance += bonus_money
         await session.commit()
+        await award_clan_score(session, user_row.id, "drop", 10)
 
         return {
             "ok": True,

@@ -20,8 +20,10 @@ def get_no_clan_menu() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     b.button(text="➕ Создать команду", callback_data=ClanMenu(action="create_start").pack())
     b.button(text="🔍 Найти клан", callback_data=ClanMenu(action="search").pack())
+    b.button(text="📋 Каталог кланов", callback_data=ClanMenu(action="list").pack())
+    b.button(text="🏎 Гараж", callback_data=ClanMenu(action="garage").pack())
     b.button(text="🔙 Назад", callback_data=MainMenu(action="back"))
-    b.adjust(2, 1)
+    b.adjust(2, 1, 1, 1)
     return b.as_markup()
 
 
@@ -37,6 +39,7 @@ def get_clan_menu(role: str = "member", has_incoming_invites: bool = False) -> I
     b.button(text="📊 Позиция в клане", callback_data=ClanMenu(action="leaderboard").pack())
     b.button(text="👥 Состав", callback_data=ClanMenu(action="members_view").pack())
     b.button(text="💰 Внести вклад", callback_data=ClanMenu(action="deposit").pack())
+    b.button(text="🏎 Гараж", callback_data=ClanMenu(action="garage").pack())
     
     if role in ("leader", "officer"):
         b.button(text="⚙️ Управление", callback_data=ClanMenu(action="manage").pack())
@@ -63,8 +66,10 @@ def get_manage_menu(role: str) -> InlineKeyboardMarkup:
     b.button(text="📨 Пригласить", callback_data=ClanMenu(action="invite").pack())
     
     if role == "leader":
+        b.button(text="⚙️ Настройки", callback_data=ClanMenu(action="settings").pack())
+        b.button(text="🔧 Улучшения", callback_data=ClanMenu(action="upgrades").pack())
         b.button(text="💥 Распустить клан", callback_data=ClanMenu(action="disband").pack())
-        
+    b.button(text="🚀 Бусты", callback_data=ClanMenu(action="boosts").pack())
     b.button(text="🔙 Назад", callback_data=ClanMenu(action="menu").pack())
     b.adjust(1)
     return b.as_markup()

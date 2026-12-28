@@ -760,6 +760,17 @@ class Clan(Base):
     # НОВЫЕ ПОЛЯ
     weekly_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
     sponsor_name: Mapped[str] = mapped_column(String(32), default="Местный магазин")
+    garage_level: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False,
+    )
+    aerodynamics_level: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False,
+    )
+    engine_level: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False,
+    )
+    boost_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    boost_ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -795,7 +806,7 @@ class ClanMember(Base):
 class ClanLog(Base):
     __tablename__ = "clan_logs"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     clan_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("clans.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -835,6 +846,98 @@ class ClanInvite(Base):
 
     __table_args__ = (
         UniqueConstraint("clan_id", "to_user_id", "status", name="uq_clan_invite_pending"),
+    )
+
+
+class ClanDailyProgress(Base):
+    __tablename__ = "clan_daily_progress"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("clan_members.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    task_key: Mapped[str] = mapped_column(String(16), nullable=False)
+    progress: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False,
+    )
+    points: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("member_id", "day", "task_key", name="uq_clan_daily_progress"),
+    )
+
+
+class ClanDailyReward(Base):
+    __tablename__ = "clan_daily_rewards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("clan_members.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), index=True,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "day", name="uq_clan_daily_reward_user_day"),
+    )
+
+
+class ClanCupSeason(Base):
+    __tablename__ = "clan_cup_seasons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    number: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    is_finished: Mapped[bool] = mapped_column(Boolean, default=False)
+    top10_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class UserRacingProfile(Base):
+    __tablename__ = "user_racing_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, unique=True, index=True,
+    )
+    bolide_id: Mapped[str] = mapped_column(
+        String(32), default="nova", server_default="nova", nullable=False,
+    )
+    pilot_id: Mapped[str] = mapped_column(
+        String(32), default="palou", server_default="palou", nullable=False,
+    )
+    bolide_level: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False,
+    )
+    pilot_level: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False,
+    )
+    bolide_xp: Mapped[int] = mapped_column(
+        BigInteger, default=0, server_default="0", nullable=False,
+    )
+    pilot_xp: Mapped[int] = mapped_column(
+        BigInteger, default=0, server_default="0", nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(),
     )
 
 

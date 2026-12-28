@@ -56,7 +56,7 @@ async def _get_effective_commission(session, seller: User) -> float:
     # Клановая скидка
     clan, _ = await get_user_clan(session, seller.id)
     if clan is not None:
-        bonuses = get_clan_bonuses(clan.level)
+        bonuses = get_clan_bonuses(clan.level, clan)
         base = max(0.0, base - bonuses.auction_discount)
 
     return base

@@ -1438,6 +1438,82 @@
 
 .clan-lock { font-size: 20px; }
 
+.clan-screen-title,
+.clan-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.clan-section-title { margin-top: 18px; }
+
+.clan-description {
+  margin-top: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.clan-muted {
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.clan-daily-total {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 6px;
+}
+
+.clan-config-row,
+.clan-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.clan-config-row:last-child,
+.clan-member-row:last-child { border-bottom: none; }
+
+.clan-config-row > div { min-width: 0; }
+
+.clan-member-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 12px 0;
+}
+
+.clan-member-row {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.clan-member-row b,
+.clan-member-row span:last-child { color: var(--text); }
+
+.clan-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.clan-actions .clan-btn:not(.primary) {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+
+.clan-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* ═══ AUCTION ═══ */
 
 .auction-list {

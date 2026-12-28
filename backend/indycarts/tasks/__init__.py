@@ -27,7 +27,7 @@ from backend.indycarts.tasks.stats import (
 )
 from backend.indycarts.tasks.clans import (
     clan_invites_expire_task,
-    clan_weekly_reset_task,
+    clan_cup_season_task,
 )
 from backend.indycarts.tasks.notifications import (
     daily_reward_notification_task,
@@ -50,7 +50,7 @@ __all__ = [
     "ban_expire_task",
     "tickets_auto_close_task",
     "clan_invites_expire_task",
-    "clan_weekly_reset_task",
+    "clan_cup_season_task",
     "daily_reward_notification_task",
     "inactivity_notification_task",
     "plus_daily_case_notification_task",

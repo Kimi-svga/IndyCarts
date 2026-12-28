@@ -1,24 +1,34 @@
-/**
- * Кланы — список, создать, вступить.
- */
-
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
 import { CLAN_BADGES, CLAN_BADGE_LABELS, clanBadgeIcon } from '../components/clan-badge';
+
+interface ClanBonuses {
+  drop_bonus: number;
+  money_bonus: number;
+  auction_discount: number;
+  extra_attempts: number;
+  max_members: number;
+  level: number;
+}
 
 interface ClanInfo {
   id: number;
   name: string;
   tag: string;
+  description: string | null;
   level: number;
   xp: number;
   treasury: number;
+  season_score: number;
   members_count: number;
   is_open: boolean;
   owner: string;
   badge: string;
   is_owner?: boolean;
   can_customize_badge?: boolean;
+  upgrades: Record<string, number>;
+  boost: { type: string; expires_at: string; active: boolean } | null;
+  bonuses: ClanBonuses;
 }
 
 interface MyClan {
@@ -26,14 +36,74 @@ interface MyClan {
   role: string | null;
 }
 
+interface DailyTask {
+  key: string;
+  name: string;
+  limit: number;
+  score: number;
+  progress: number;
+  points: number;
+  completed: boolean;
+}
+
+interface DailyNorm {
+  daily_score: number;
+  claimed: boolean;
+  claimed_points: number;
+  can_claim: boolean;
+  tasks: DailyTask[];
+}
+
+interface CupInfo {
+  season: { number: number; ends_at: string; days_left: number };
+  top: Array<{ position: number; id: number; name: string; tag: string; score: number; members_count: number }>;
+}
+
+interface ClanConfig {
+  upgrades: Record<string, { name: string; description: string; max_level: number; base_cost: number }>;
+  boosts: Record<string, { name: string; description: string; cost: number; duration_days: number }>;
+}
+
+interface GarageProfile {
+  bolide: {
+    id: string;
+    name: string;
+    level: number;
+    xp: number;
+    max_level: number;
+    upgrade_cost: number;
+    available_ids: string[];
+  };
+  pilot: {
+    id: string;
+    name: string;
+    team: string | null;
+    number: number | null;
+    level: number;
+    xp: number;
+    max_level: number;
+    upgrade_cost: number;
+    available_ids: string[];
+  };
+  power: number;
+}
+
+interface ClanMemberInfo {
+  user_id: number;
+  username: string;
+  first_name: string | null;
+  role: string;
+  contribution: number;
+  joined_at: string | null;
+  bolide_level: number;
+  pilot_level: number;
+  power: number;
+}
+
 export async function renderClan(container: HTMLElement): Promise<void> {
   const title = document.createElement('div');
-  title.className = 'info-card-title';
-  title.style.padding = '0 4px';
-  title.innerHTML = `
-    <iconify-icon icon="lucide:shield" width="18" height="18"></iconify-icon>
-    КЛАНЫ
-  `;
+  title.className = 'info-card-title clan-screen-title';
+  title.innerHTML = '<iconify-icon icon="lucide:shield" width="18" height="18"></iconify-icon> КЛАНЫ';
   container.appendChild(title);
 
   const content = document.createElement('div');
@@ -41,240 +111,434 @@ export async function renderClan(container: HTMLElement): Promise<void> {
 
   const render = async () => {
     content.innerHTML = '<div class="empty-state">Загрузка...</div>';
-
-    let my: MyClan | null = null;
-    let allClans: ClanInfo[] = [];
-
     try {
-      my = await apiFetch<MyClan>('/api/clan/my');
-      allClans = await apiFetch<ClanInfo[]>('/api/clan/list');
-    } catch (e) {
-      content.innerHTML = '<div class="empty-state">Ошибка загрузки</div>';
-      return;
+      const [my, allClans, cup, config] = await Promise.all([
+        apiFetch<MyClan>('/api/clan/my'),
+        apiFetch<ClanInfo[]>('/api/clan/list'),
+        apiFetch<CupInfo>('/api/clan/cup'),
+        apiFetch<ClanConfig>('/api/clan/config'),
+      ]);
+      const daily = my.clan
+        ? await apiFetch<DailyNorm>('/api/clan/daily').catch(() => null)
+        : null;
+      if (my.clan) {
+        renderMyClan(content, my, daily, cup, config, render);
+      } else {
+        renderDirectory(content, allClans, cup, render);
+      }
+    } catch {
+      content.innerHTML = '<div class="empty-state">Ошибка загрузки кланов</div>';
     }
-
-    if (my?.clan) {
-      const c = my.clan;
-      const bonuses = getLevelBonuses(c.level);
-
-      content.innerHTML = `
-        <div class="clan-hero">
-          <div class="clan-hero-badge">${clanBadgeIcon(c.badge)}</div>
-          <div class="clan-tag-name">[${escapeHtml(c.tag)}] ${escapeHtml(c.name)}</div>
-          <div class="clan-meta">Уровень ${c.level} · ${c.members_count} участников</div>
-          <div class="clan-stats">
-            <div class="clan-stat">
-              <div class="clan-stat-value">${c.xp.toLocaleString('ru-RU')}</div>
-              <div class="clan-stat-label">XP</div>
-            </div>
-            <div class="clan-stat">
-              <div class="clan-stat-value">${c.treasury.toLocaleString('ru-RU')}</div>
-              <div class="clan-stat-label">Казна</div>
-            </div>
-            <div class="clan-stat">
-              <div class="clan-stat-value">${c.members_count}</div>
-              <div class="clan-stat-label">Людей</div>
-            </div>
-          </div>
-          <div class="clan-role">Твоя роль: ${roleLabel(my.role)}</div>
-          ${c.can_customize_badge ? renderBadgePicker(c.badge) : ''}
-          ${c.is_owner && !c.can_customize_badge ? '<div class="clan-badge-hint">Для выбора значка нужен активный Indy+</div>' : ''}
-        </div>
-
-        <div class="info-card">
-          <div class="info-card-title">Бонусы клана</div>
-          <div class="info-row"><span class="info-row-label">🍀 Дроп</span><span class="info-row-value green">+${(bonuses.drop * 100).toFixed(0)}%</span></div>
-          <div class="info-row"><span class="info-row-label">💰 Монеты</span><span class="info-row-value green">+${(bonuses.money * 100).toFixed(0)}%</span></div>
-          <div class="info-row"><span class="info-row-label">🎯 Аукцион</span><span class="info-row-value blue">−${bonuses.auction.toFixed(1)}%</span></div>
-          <div class="info-row"><span class="info-row-label">🎴 Попытки</span><span class="info-row-value">+${bonuses.attempts}</span></div>
-        </div>
-      `;
-      bindBadgePicker(content, render);
-      return;
-    }
-
-    content.innerHTML = `
-      <div class="clan-actions">
-        <button class="clan-btn primary" id="clan-create">
-          <iconify-icon icon="lucide:plus" width="18" height="18"></iconify-icon>
-          СОЗДАТЬ КЛАН
-        </button>
-      </div>
-      <div class="info-card-title" style="padding: 0 4px; margin-top: 16px;">Все кланы</div>
-      <div class="clan-list">
-        ${
-          allClans.length === 0
-            ? '<div class="empty-state">Кланов нет</div>'
-            : allClans
-                .map(
-                  (c) => `
-                    <div class="clan-item" data-clan-id="${c.id}">
-                      <div class="clan-item-badge">${clanBadgeIcon(c.badge)}</div>
-                      <div class="clan-item-tag">[${escapeHtml(c.tag)}]</div>
-                      <div class="clan-item-info">
-                        <div class="clan-item-name">${escapeHtml(c.name)}</div>
-                        <div class="clan-item-meta">ур.${c.level} · ${c.members_count} 👥 ${c.is_open ? '🔓' : '🔒'}</div>
-                      </div>
-                      ${
-                        c.is_open
-                          ? `<button class="clan-mini-btn primary" data-join="${c.id}">Вступить</button>`
-                          : '<span class="clan-lock">🔒</span>'
-                      }
-                    </div>
-                  `,
-                )
-                .join('')
-        }
-      </div>
-    `;
-
-    document.getElementById('clan-create')?.addEventListener('click', () => {
-      openCreateClanModal(render);
-    });
-
-    content.querySelectorAll('[data-join]').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const id = parseInt((btn as HTMLElement).dataset.join ?? '0', 10);
-        try {
-          await apiFetch('/api/clan/join', {
-            method: 'POST',
-            body: JSON.stringify({ clan_id: id }),
-          });
-          showToast('✅ Вступил в клан!', 'success');
-          await render();
-        } catch (err) {
-          const e2 = err as { message?: string };
-          showToast(e2.message ?? 'Ошибка', 'error');
-        }
-      });
-    });
   };
 
   await render();
 }
 
-function renderBadgePicker(selected: string): string {
-  return `
-    <div class="clan-badge-picker">
-      <div class="clan-badge-picker-title">ЗНАЧОК КЛАНА</div>
-      <div class="clan-badge-options">
-        ${CLAN_BADGES.map((badge) => `
-          <button type="button" class="clan-badge-option ${selected === badge ? 'selected' : ''}"
-                  data-badge="${badge}" aria-pressed="${selected === badge}"
-                  title="${CLAN_BADGE_LABELS[badge]}">
-            ${clanBadgeIcon(badge)}
-            <span>${CLAN_BADGE_LABELS[badge]}</span>
-          </button>
-        `).join('')}
+function renderMyClan(
+  content: HTMLElement,
+  my: MyClan,
+  daily: DailyNorm | null,
+  cup: CupInfo,
+  config: ClanConfig,
+  onUpdate: () => Promise<void>,
+): void {
+  const clan = my.clan;
+  if (!clan) return;
+  const bonuses = clan.bonuses ?? fallbackBonuses(clan.level);
+  const canManage = my.role === 'leader' || my.role === 'officer';
+  content.innerHTML = `
+    <div class="clan-hero">
+      <div class="clan-hero-badge">${clanBadgeIcon(clan.badge)}</div>
+      <div class="clan-tag-name">[${escapeHtml(clan.tag)}] ${escapeHtml(clan.name)}</div>
+      <div class="clan-meta">Уровень ${clan.level} · ${clan.members_count} участников · ${clan.is_open ? 'открыт' : 'по приглашениям'}</div>
+      <div class="clan-stats">
+        <div class="clan-stat"><div class="clan-stat-value">${clan.xp.toLocaleString('ru-RU')}</div><div class="clan-stat-label">XP</div></div>
+        <div class="clan-stat"><div class="clan-stat-value">${clan.treasury.toLocaleString('ru-RU')}</div><div class="clan-stat-label">Казна</div></div>
+        <div class="clan-stat"><div class="clan-stat-value">${clan.season_score.toLocaleString('ru-RU')}</div><div class="clan-stat-label">Сезон</div></div>
       </div>
+      <div class="clan-role">Твоя роль: ${roleLabel(my.role)}</div>
+      ${clan.description ? `<div class="clan-description">${escapeHtml(clan.description)}</div>` : ''}
+    </div>
+
+    <div class="clan-actions">
+      <button class="clan-btn primary" data-clan-action="deposit">Внести в казну</button>
+      <button class="clan-btn" data-clan-action="garage">Мой гараж</button>
+      <button class="clan-btn" data-clan-action="members">Состав</button>
+      <button class="clan-btn" data-clan-action="cup">Кубок S${cup.season.number}</button>
+      ${my.role === 'leader' ? '<button class="clan-btn" data-clan-action="settings">Настройки</button>' : ''}
+      ${canManage ? '<button class="clan-btn" data-clan-action="upgrades">Улучшения</button><button class="clan-btn" data-clan-action="boosts">Бусты</button>' : ''}
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">Бонусы клана</div>
+      <div class="info-row"><span>🍀 Дроп</span><span class="green">+${(bonuses.drop_bonus * 100).toFixed(0)}%</span></div>
+      <div class="info-row"><span>💰 Монеты</span><span class="green">+${(bonuses.money_bonus * 100).toFixed(0)}%</span></div>
+      <div class="info-row"><span>🎯 Аукцион</span><span class="blue">−${bonuses.auction_discount.toFixed(1)}%</span></div>
+      <div class="info-row"><span>🎴 Попытки</span><span>+${bonuses.extra_attempts}</span></div>
+      <div class="info-row"><span>👥 Лимит</span><span>${bonuses.max_members}</span></div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">📋 Суточная норма</div>
+      ${daily ? `
+        ${daily.tasks.map((task) => `<div class="info-row"><span>${task.completed ? '✅' : '⏳'} ${escapeHtml(task.name)}</span><span>${task.progress}/${task.limit} · +${task.points}</span></div>`).join('')}
+        <div class="info-row clan-daily-total"><span>Заработано</span><b>${daily.daily_score} очков</b></div>
+        ${daily.can_claim ? '<button class="clan-btn primary" data-clan-action="claim">Получить норму</button>' : '<div class="clan-muted">Норма получена или ещё не заработана</div>'}
+      ` : '<div class="clan-muted">Не удалось загрузить норму</div>'}
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">🏆 Сезон S${cup.season.number} · ${cup.season.days_left} дней</div>
+      ${cup.top.slice(0, 3).map((item) => `<div class="info-row"><span>${item.position}. [${escapeHtml(item.tag)}] ${escapeHtml(item.name)}</span><span>${item.score}</span></div>`).join('') || '<div class="clan-muted">Пока нет кланов</div>'}
+    </div>
+  `;
+  bindClanActions(content, my, config, onUpdate);
+}
+
+function renderDirectory(
+  content: HTMLElement,
+  clans: ClanInfo[],
+  cup: CupInfo,
+  onUpdate: () => Promise<void>,
+): void {
+  content.innerHTML = `
+    <div class="clan-actions">
+      <button class="clan-btn primary" data-clan-action="create">Создать клан</button>
+      <button class="clan-btn" data-clan-action="garage">Мой гараж</button>
+      <button class="clan-btn" data-clan-action="cup">Кубок S${cup.season.number}</button>
+    </div>
+    <div class="info-card-title clan-section-title">Все кланы</div>
+    <div class="clan-list">
+      ${clans.length === 0 ? '<div class="empty-state">Кланов нет</div>' : clans.map((clan) => clanCard(clan)).join('')}
+    </div>
+  `;
+  bindClanActions(content, null, null, onUpdate);
+}
+
+function clanCard(clan: ClanInfo): string {
+  return `
+    <div class="clan-item">
+      <div class="clan-item-badge">${clanBadgeIcon(clan.badge)}</div>
+      <div class="clan-item-tag">[${escapeHtml(clan.tag)}]</div>
+      <div class="clan-item-info">
+        <div class="clan-item-name">${escapeHtml(clan.name)}</div>
+        <div class="clan-item-meta">ур.${clan.level} · ${clan.members_count} 👥 · ${clan.season_score} оч. ${clan.is_open ? '🔓' : '🔒'}</div>
+      </div>
+      <button class="clan-mini-btn" data-members-id="${clan.id}">Состав</button>
+      ${clan.is_open ? `<button class="clan-mini-btn primary" data-join-id="${clan.id}">Вступить</button>` : ''}
     </div>
   `;
 }
 
-function bindBadgePicker(content: HTMLElement, onUpdate: () => Promise<void>): void {
-  content.querySelectorAll<HTMLButtonElement>('[data-badge]').forEach((button) => {
+function bindClanActions(
+  content: HTMLElement,
+  my: MyClan | null,
+  config: ClanConfig | null,
+  onUpdate: () => Promise<void>,
+): void {
+  content.querySelectorAll<HTMLElement>('[data-clan-action]').forEach((button) => {
     button.addEventListener('click', async () => {
-      const badge = button.dataset.badge;
-      if (!badge) return;
-      button.disabled = true;
+      const action = button.dataset.clanAction;
+      if (action === 'create') return openCreateClanModal(onUpdate);
+      if (action === 'garage') return openGarageModal();
+      if (action === 'cup') return openCupModal();
+      if (action === 'members' && my?.clan) return openMembersModal(my.clan.id);
+      if (action === 'deposit' && my?.clan) return openDepositModal(onUpdate);
+      if (action === 'settings' && my?.clan) return openSettingsModal(my.clan, onUpdate);
+      if (action === 'upgrades' && my?.clan && config) return openUpgradesModal(my.clan, config, onUpdate);
+      if (action === 'boosts' && my?.clan && config) return openBoostsModal(my.clan, config, onUpdate);
+      if (action === 'claim') {
+        try {
+          await apiFetch('/api/clan/daily/claim', { method: 'POST' });
+          showToast('✅ Норма отправлена в кубок', 'success');
+          await onUpdate();
+        } catch (error) {
+          showToast(errorMessage(error), 'error');
+        }
+      }
+    });
+  });
+  content.querySelectorAll<HTMLElement>('[data-members-id]').forEach((button) => {
+    button.addEventListener('click', () => openMembersModal(Number(button.dataset.membersId)));
+  });
+  content.querySelectorAll<HTMLElement>('[data-join-id]').forEach((button) => {
+    button.addEventListener('click', async () => {
       try {
-        await apiFetch('/api/clan/badge', {
+        await apiFetch('/api/clan/join', {
           method: 'POST',
-          body: JSON.stringify({ badge }),
+          body: JSON.stringify({ clan_id: Number(button.dataset.joinId) }),
         });
-        showToast('✅ Значок клана обновлён', 'success');
+        showToast('✅ Ты в клане', 'success');
         await onUpdate();
-      } catch (e) {
-        const err = e as { message?: string };
-        showToast(err.message ?? 'Ошибка значка', 'error');
-        button.disabled = false;
+      } catch (error) {
+        showToast(errorMessage(error), 'error');
       }
     });
   });
 }
 
-function openCreateClanModal(onUpdate: () => void): void {
+async function openMembersModal(clanId: number): Promise<void> {
   const modal = new Modal();
+  modal.show('<div class="modal-title">Загрузка состава...</div>');
+  try {
+    const data = await apiFetch<{ clan: ClanInfo; members: ClanMemberInfo[] }>(`/api/clan/${clanId}/members`);
+    modal.show(`
+      <div class="modal-title">👥 [${escapeHtml(data.clan.tag)}] ${escapeHtml(data.clan.name)}</div>
+      <div class="modal-subtitle">${data.members.length} участников</div>
+      <div class="clan-member-list">
+        ${data.members.map((member) => `<div class="clan-member-row"><span>${roleLabel(member.role)} @${escapeHtml(member.username)}</span><span>⚡${member.power} · ${member.contribution.toLocaleString('ru-RU')}</span></div>`).join('')}
+      </div>
+      <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+    `);
+    bindModalClose(modal);
+  } catch (error) {
+    modal.show(`<div class="modal-title">Ошибка</div><div class="modal-subtitle">${escapeHtml(errorMessage(error))}</div>`);
+    bindModalClose(modal);
+  }
+}
 
+async function openCupModal(): Promise<void> {
+  const modal = new Modal();
+  try {
+    const cup = await apiFetch<CupInfo>('/api/clan/cup');
+    modal.show(`
+      <div class="modal-title">🏆 Кубок конструкторов S${cup.season.number}</div>
+      <div class="modal-subtitle">Осталось ${cup.season.days_left} дней · сезон 30 дней</div>
+      <div class="clan-member-list">${cup.top.map((item) => `<div class="clan-member-row"><span>${item.position}. [${escapeHtml(item.tag)}] ${escapeHtml(item.name)}</span><b>${item.score}</b></div>`).join('') || '<div class="clan-muted">Пока нет кланов</div>'}</div>
+      <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+    `);
+    bindModalClose(modal);
+  } catch (error) {
+    modal.show(`<div class="modal-title">Ошибка</div><div class="modal-subtitle">${escapeHtml(errorMessage(error))}</div>`);
+    bindModalClose(modal);
+  }
+}
+
+function openDepositModal(onUpdate: () => Promise<void>): void {
+  const modal = new Modal();
   modal.show(`
-    <div class="modal-title">🏰 Создать клан</div>
-    <div class="modal-subtitle">Стоимость: 200,000 монет</div>
-    <input type="text" id="clan-name" class="modal-input" placeholder="Название (3-24)" autocorrect="off" />
-    <input type="text" id="clan-tag" class="modal-input" placeholder="Тег (2-4 буквы)" autocorrect="off" />
-    <div class="modal-actions">
-      <button class="modal-action primary" id="clan-confirm">Создать</button>
-      <button class="modal-action default" id="clan-cancel">Отмена</button>
-    </div>
+    <div class="modal-title">💰 Вклад в казну</div>
+    <input type="number" min="100" id="clan-deposit-amount" class="modal-input" placeholder="Минимум 100" />
+    <div class="modal-actions"><button class="modal-action primary" id="clan-deposit-confirm">Внести</button><button class="modal-action default" data-modal-close>Отмена</button></div>
   `);
-
-  document.getElementById('clan-cancel')?.addEventListener('click', () => modal.close());
-
-  document.getElementById('clan-confirm')?.addEventListener('click', async () => {
-    const name = (document.getElementById('clan-name') as HTMLInputElement)?.value.trim();
-    const tag = (document.getElementById('clan-tag') as HTMLInputElement)?.value.trim().toUpperCase();
-
-    if (!name || name.length < 3 || name.length > 24) {
-      showToast('Название: 3-24', 'error');
-      return;
-    }
-    if (!tag || tag.length < 2 || tag.length > 4) {
-      showToast('Тег: 2-4 буквы', 'error');
-      return;
-    }
-
+  bindModalClose(modal);
+  document.getElementById('clan-deposit-confirm')?.addEventListener('click', async () => {
+    const input = document.getElementById('clan-deposit-amount') as HTMLInputElement | null;
+    const amount = Number(input?.value);
+    if (!Number.isFinite(amount) || amount < 100) return showToast('Минимум 100 монет', 'error');
     try {
-      await apiFetch('/api/clan/create', {
-        method: 'POST',
-        body: JSON.stringify({ name, tag }),
-      });
+      await apiFetch('/api/clan/deposit', { method: 'POST', body: JSON.stringify({ amount }) });
       modal.close();
-      showToast('✅ Клан создан!', 'success');
-      onUpdate();
-    } catch (e) {
-      const err = e as { message?: string };
-      showToast(err.message ?? 'Ошибка', 'error');
+      showToast('✅ Взнос принят', 'success');
+      await onUpdate();
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
     }
   });
 }
 
-function getLevelBonuses(level: number): { drop: number; money: number; auction: number; attempts: number } {
-  const table: Record<number, { drop: number; money: number; auction: number; attempts: number }> = {
-    1: { drop: 0, money: 0, auction: 0, attempts: 0 },
-    2: { drop: 0.05, money: 0.05, auction: 0.5, attempts: 0 },
-    3: { drop: 0.1, money: 0.1, auction: 1, attempts: 0 },
-    4: { drop: 0.15, money: 0.15, auction: 1.5, attempts: 1 },
-    5: { drop: 0.2, money: 0.2, auction: 2, attempts: 1 },
-    6: { drop: 0.25, money: 0.25, auction: 2.5, attempts: 2 },
-    7: { drop: 0.3, money: 0.3, auction: 3, attempts: 2 },
-    8: { drop: 0.35, money: 0.35, auction: 3.5, attempts: 3 },
-    9: { drop: 0.4, money: 0.4, auction: 4, attempts: 3 },
-    10: { drop: 0.5, money: 0.5, auction: 5, attempts: 5 },
+function openUpgradesModal(clan: ClanInfo, config: ClanConfig, onUpdate: () => Promise<void>): void {
+  const modal = new Modal();
+  modal.show(`
+    <div class="modal-title">🔧 Улучшения клана</div>
+    <div class="modal-subtitle">Казна: ${clan.treasury.toLocaleString('ru-RU')}</div>
+    ${Object.entries(config.upgrades).map(([key, item]) => {
+      const level = clan.upgrades[key] ?? 0;
+      const cost = item.base_cost * (level + 1);
+      return `<div class="clan-config-row"><div><b>${escapeHtml(item.name)} ${level}/${item.max_level}</b><div class="clan-muted">${escapeHtml(item.description)}</div></div><button class="clan-mini-btn primary" data-upgrade="${key}" ${level >= item.max_level ? 'disabled' : ''}>${level >= item.max_level ? 'MAX' : `${cost.toLocaleString('ru-RU')} 💰`}</button></div>`;
+    }).join('')}
+    <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+  `);
+  bindModalClose(modal);
+  modalOverlay().querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/clan/upgrades', { method: 'POST', body: JSON.stringify({ upgrade_type: button.dataset.upgrade }) });
+        modal.close();
+        showToast('✅ Улучшение куплено', 'success');
+        await onUpdate();
+      } catch (error) {
+        showToast(errorMessage(error), 'error');
+      }
+    });
+  });
+}
+
+function openBoostsModal(clan: ClanInfo, config: ClanConfig, onUpdate: () => Promise<void>): void {
+  const modal = new Modal();
+  modal.show(`
+    <div class="modal-title">🚀 Бусты клана</div>
+    <div class="modal-subtitle">Казна: ${clan.treasury.toLocaleString('ru-RU')}</div>
+    ${Object.entries(config.boosts).map(([key, item]) => `<div class="clan-config-row"><div><b>${escapeHtml(item.name)}</b><div class="clan-muted">${escapeHtml(item.description)} · ${item.duration_days} дней</div></div><button class="clan-mini-btn primary" data-boost="${key}">${item.cost.toLocaleString('ru-RU')} 💰</button></div>`).join('')}
+    <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+  `);
+  bindModalClose(modal);
+  modalOverlay().querySelectorAll<HTMLButtonElement>('[data-boost]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/clan/boosts', { method: 'POST', body: JSON.stringify({ boost_type: button.dataset.boost }) });
+        modal.close();
+        showToast('✅ Буст активирован', 'success');
+        await onUpdate();
+      } catch (error) {
+        showToast(errorMessage(error), 'error');
+      }
+    });
+  });
+}
+
+function openSettingsModal(clan: ClanInfo, onUpdate: () => Promise<void>): void {
+  const modal = new Modal();
+  modal.show(`
+    <div class="modal-title">⚙️ Настройки клана</div>
+    <input id="clan-settings-name" class="modal-input" value="${escapeHtml(clan.name)}" placeholder="Название" />
+    <input id="clan-settings-tag" class="modal-input" value="${escapeHtml(clan.tag)}" placeholder="Тег" />
+    <textarea id="clan-settings-description" class="modal-input" placeholder="Описание">${escapeHtml(clan.description ?? '')}</textarea>
+    <label class="clan-checkbox"><input type="checkbox" id="clan-settings-open" ${clan.is_open ? 'checked' : ''} /> Открытый набор</label>
+    ${clan.can_customize_badge ? `<select id="clan-settings-badge" class="modal-input">${CLAN_BADGES.map((badge) => `<option value="${badge}" ${badge === clan.badge ? 'selected' : ''}>${CLAN_BADGE_LABELS[badge]}</option>`).join('')}</select>` : ''}
+    <div class="modal-actions"><button class="modal-action primary" id="clan-settings-save">Сохранить</button><button class="modal-action default" data-modal-close>Отмена</button></div>
+  `);
+  bindModalClose(modal);
+  document.getElementById('clan-settings-save')?.addEventListener('click', async () => {
+    const body: Record<string, string | boolean> = {
+      name: (document.getElementById('clan-settings-name') as HTMLInputElement).value,
+      tag: (document.getElementById('clan-settings-tag') as HTMLInputElement).value,
+      description: (document.getElementById('clan-settings-description') as HTMLTextAreaElement).value,
+      is_open: (document.getElementById('clan-settings-open') as HTMLInputElement).checked,
+    };
+    const badge = document.getElementById('clan-settings-badge') as HTMLSelectElement | null;
+    if (badge) body.badge = badge.value;
+    try {
+      await apiFetch('/api/clan/settings', { method: 'POST', body: JSON.stringify(body) });
+      modal.close();
+      showToast('✅ Настройки сохранены', 'success');
+      await onUpdate();
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    }
+  });
+}
+
+async function openGarageModal(): Promise<void> {
+  const modal = new Modal();
+  modal.show('<div class="modal-title">Загрузка гаража...</div>');
+  try {
+    const profile = await apiFetch<GarageProfile>('/api/garage');
+    modal.show(`
+      <div class="modal-title">🏎 Мой гараж · сила ${profile.power}</div>
+      <div class="modal-subtitle">В клане прокачка оплачивается из казны, без клана — с личного баланса</div>
+      <div class="clan-config-row"><div><b>${escapeHtml(profile.bolide.name)} · ур. ${profile.bolide.level}</b><div class="clan-muted">Болид · ${profile.bolide.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="bolide" ${profile.bolide.level >= profile.bolide.max_level ? 'disabled' : ''}>${profile.bolide.level >= profile.bolide.max_level ? 'MAX' : `${profile.bolide.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
+      <select id="garage-bolide" class="modal-input">${profile.bolide.available_ids.map((id) => `<option value="${id}" ${id === profile.bolide.id ? 'selected' : ''}>${id.toUpperCase()}</option>`).join('')}</select>
+      <div class="clan-config-row"><div><b>${escapeHtml(profile.pilot.name)} · ур. ${profile.pilot.level}</b><div class="clan-muted">Пилот · ${profile.pilot.team ?? ''} · ${profile.pilot.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="pilot" ${profile.pilot.level >= profile.pilot.max_level ? 'disabled' : ''}>${profile.pilot.level >= profile.pilot.max_level ? 'MAX' : `${profile.pilot.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
+      <select id="garage-pilot" class="modal-input">${profile.pilot.available_ids.map((id) => `<option value="${id}" ${id === profile.pilot.id ? 'selected' : ''}>${id}</option>`).join('')}</select>
+      <button class="clan-btn primary" id="garage-select">Выбрать состав</button>
+      <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+    `);
+    bindModalClose(modal);
+    modalOverlay().querySelectorAll<HTMLButtonElement>('[data-garage-upgrade]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        try {
+          await apiFetch('/api/garage/upgrade', { method: 'POST', body: JSON.stringify({ part: button.dataset.garageUpgrade }) });
+          modal.close();
+          showToast('✅ Прокачано', 'success');
+          await openGarageModal();
+        } catch (error) {
+          showToast(errorMessage(error), 'error');
+        }
+      });
+    });
+    document.getElementById('garage-select')?.addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/garage/select', {
+          method: 'POST',
+          body: JSON.stringify({
+            bolide_id: (document.getElementById('garage-bolide') as HTMLSelectElement).value,
+            pilot_id: (document.getElementById('garage-pilot') as HTMLSelectElement).value,
+          }),
+        });
+        modal.close();
+        showToast('✅ Состав выбран', 'success');
+      } catch (error) {
+        showToast(errorMessage(error), 'error');
+      }
+    });
+  } catch (error) {
+    modal.show(`<div class="modal-title">Ошибка</div><div class="modal-subtitle">${escapeHtml(errorMessage(error))}</div>`);
+    bindModalClose(modal);
+  }
+}
+
+function openCreateClanModal(onUpdate: () => Promise<void>): void {
+  const modal = new Modal();
+  modal.show(`
+    <div class="modal-title">🏰 Создать клан</div>
+    <input type="text" id="clan-name" class="modal-input" placeholder="Название (3-24)" />
+    <input type="text" id="clan-tag" class="modal-input" placeholder="Тег (2-4 буквы)" />
+    <div class="modal-actions"><button class="modal-action primary" id="clan-confirm">Создать</button><button class="modal-action default" data-modal-close>Отмена</button></div>
+  `);
+  bindModalClose(modal);
+  document.getElementById('clan-confirm')?.addEventListener('click', async () => {
+    const name = (document.getElementById('clan-name') as HTMLInputElement).value.trim();
+    const tag = (document.getElementById('clan-tag') as HTMLInputElement).value.trim().toUpperCase();
+    if (name.length < 3 || name.length > 24 || tag.length < 2 || tag.length > 4) {
+      return showToast('Проверь название и тег', 'error');
+    }
+    try {
+      await apiFetch('/api/clan/create', { method: 'POST', body: JSON.stringify({ name, tag }) });
+      modal.close();
+      showToast('✅ Клан создан', 'success');
+      await onUpdate();
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    }
+  });
+}
+
+function fallbackBonuses(level: number): ClanBonuses {
+  return {
+    drop_bonus: level * 0.05,
+    money_bonus: level * 0.05,
+    auction_discount: level * 0.5,
+    extra_attempts: Math.max(0, level - 3),
+    max_members: 10 + Math.max(0, level - 1) * 5,
+    level,
   };
-  return table[level] ?? table[1];
 }
 
 function roleLabel(role: string | null): string {
-  const map: Record<string, string> = {
-    leader: '👑 Лидер',
-    officer: '⚔️ Офицер',
-    member: '👤 Участник',
-  };
-  return map[role ?? 'member'] ?? '👤 Участник';
+  const labels: Record<string, string> = { leader: '👑 Лидер', officer: '⚔️ Офицер', member: '👤 Участник' };
+  return labels[role ?? 'member'] ?? labels.member;
 }
 
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
+function bindModalClose(modal: Modal): void {
+  modalOverlay().querySelectorAll<HTMLElement>('[data-modal-close]').forEach((button) => {
+    button.addEventListener('click', () => modal.close());
+  });
+}
+
+function modalOverlay(): HTMLElement {
+  const overlays = document.querySelectorAll<HTMLElement>('.modal-overlay.visible');
+  return overlays[overlays.length - 1] as HTMLElement;
+}
+
+function errorMessage(error: unknown): string {
+  return (error as { message?: string })?.message ?? 'Ошибка';
+}
+
+function showToast(text: string, type: 'success' | 'error'): void {
+  const element = document.createElement('div');
+  element.className = `toast toast-${type}`;
+  element.textContent = text;
+  document.body.appendChild(element);
+  setTimeout(() => element.classList.add('visible'), 10);
+  setTimeout(() => element.remove(), 3000);
 }
 
 function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  } 
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
