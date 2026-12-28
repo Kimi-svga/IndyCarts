@@ -10,6 +10,7 @@ import {
   clearNotifications,
 } from '@/api/notifications';
 import { showPush, ensurePushContainer } from './push';
+import { iconHtml } from './icon';
 
 const TYPE_HEX: Record<string, string> = {
   broadcast: '#3b82f6',
@@ -210,7 +211,7 @@ function renderItem(n: Notification): string {
     <div class="notif-item notif-type-${escapeAttr(n.type)} ${readClass}" data-notif-id="${n.id}">
       <div class="notif-item-bar" style="color: ${color}"></div>
       <div class="notif-item-icon" style="color: ${color}">
-        <iconify-icon icon="lucide:${escapeAttr(n.icon)}" width="18" height="18"></iconify-icon>
+        ${iconHtml(n.icon, 18)}
       </div>
       <div class="notif-item-body">
         <div class="notif-item-title">${escapeHtml(n.title)}</div>

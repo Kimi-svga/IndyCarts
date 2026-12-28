@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from backend.core.config import settings
 from backend.db.models import User
 from backend.db.session import AsyncSessionLocal
@@ -44,6 +44,42 @@ async def _dispatch_command(
     flags: dict[str, str | bool],
 ):
     from backend.db.models import User as UserModel, UserCard, Card
+
+    if command == "system.stats":
+        now = datetime.utcnow()
+        day_ago = now - timedelta(days=1)
+        week_ago = now - timedelta(days=7)
+
+        players = (await session.execute(
+            select(func.count(UserModel.id))
+        )).scalar() or 0
+        new_today = (await session.execute(
+            select(func.count(UserModel.id)).where(UserModel.created_at > day_ago)
+        )).scalar() or 0
+        active_7d = (await session.execute(
+            select(func.count(UserModel.id)).where(UserModel.updated_at > week_ago)
+        )).scalar() or 0
+        coins_in_game = (await session.execute(
+            select(func.sum(UserModel.balance))
+        )).scalar() or 0
+        cards_in_play = (await session.execute(
+            select(func.count(UserCard.id))
+        )).scalar() or 0
+        plus_active = (await session.execute(
+            select(func.count(UserModel.id)).where(
+                UserModel.plus_tier == "indy_plus",
+                UserModel.plus_expires_at > now,
+            )
+        )).scalar() or 0
+
+        return {
+            "players": players,
+            "newToday": new_today,
+            "active7d": active_7d,
+            "coinsInGame": coins_in_game,
+            "cardsInPlay": cards_in_play,
+            "plusActive": plus_active,
+        }
 
     if command == "user.info":
         username = args[0].lstrip("@").lower()

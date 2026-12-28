@@ -7,11 +7,8 @@
   --accent-hover: #ff1801;
   --accent-soft: rgba(225, 6, 0, 0.15);
   --accent-text: #ff1801;
-  --accent-gradient: linear-gradient(135deg, #e10600, #ff1801);
-  --bg-gradient: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 58%);
   --glass-bg: color-mix(in srgb, var(--bg-2) 88%, transparent);
   --glass-border: color-mix(in srgb, var(--text) 12%, transparent);
-  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   --bg: #101114;
   --bg-2: #17191e;
   --bg-3: #1d2026;
@@ -69,7 +66,6 @@
 html,
 body {
   background: var(--bg);
-  background-image: var(--bg-gradient);
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--font-size-base);
@@ -149,7 +145,6 @@ textarea:focus-visible {
   color: var(--text-mute);
   background: transparent;
   flex-shrink: 0;
-  text-transform: uppercase;
   opacity: 0.6;
 }
 
@@ -162,6 +157,17 @@ html[data-animations="off"] *::after {
 }
 
 .hidden { display: none !important; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .no-scroll { overflow: hidden !important; }
 
 /* ═══════════════════════════════════════════
@@ -180,24 +186,12 @@ body.halloween {
   --purple: #8b5cf6;
 }
 
-body.halloween::before {
-  content: '';
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  height: 50vh;
-  background: radial-gradient(ellipse at top, rgba(139, 92, 246, 0.15) 0%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
-}
-
 body.halloween .info-card {
   border-color: rgba(139, 92, 246, 0.25);
-  box-shadow: 0 0 18px rgba(139, 92, 246, 0.06);
 }
 
 body.halloween .info-card-title iconify-icon {
   color: var(--purple);
-  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.6));
 }
 
 body.halloween .menu-item { border-color: rgba(139, 92, 246, 0.2); }
@@ -209,27 +203,18 @@ body.halloween .menu-item:active {
 body.halloween .app-bottom-nav { border-top: 1px solid rgba(139, 92, 246, 0.2); }
 body.halloween .app-nav-item.active {
   color: var(--purple);
-  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5));
 }
 
 body.halloween .drop-btn:not(:disabled) {
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+  background: var(--purple);
 }
 body.halloween .drop-btn:not(:disabled):active {
-  background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+  background: #a78bfa;
 }
 
 .card-item.cursed,
 .drop-card.cursed {
   border-color: var(--purple);
-  box-shadow: 0 0 30px rgba(139, 92, 246, 0.6);
-  animation: pulse-cursed 2s ease-in-out infinite;
-}
-
-@keyframes pulse-cursed {
-  0%, 100% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.4); }
-  50%      { box-shadow: 0 0 40px rgba(139, 92, 246, 0.8); }
 }
 
 .cursed-tag {
@@ -242,10 +227,8 @@ body.halloween .drop-btn:not(:disabled):active {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   z-index: 2;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.6);
 }
 
 .drop-placeholder {
@@ -324,23 +307,6 @@ body.winter {
   --line-2: #b8cfe0;
 }
 
-body.winter::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at top, rgba(74, 168, 224, 0.10) 0%, transparent 60%),
-    radial-gradient(ellipse at bottom, rgba(127, 200, 240, 0.06) 0%, transparent 60%);
-}
-
-[data-theme="light"] body.winter::before {
-  background:
-    radial-gradient(ellipse at top, rgba(44, 127, 184, 0.08) 0%, transparent 60%),
-    radial-gradient(ellipse at bottom, rgba(74, 168, 224, 0.05) 0%, transparent 60%);
-}
-
 .snow-layer {
   position: fixed;
   inset: 0;
@@ -378,11 +344,6 @@ body.winter .snow-layer { display: block; }
 @keyframes snow-sway {
   from { transform: translateX(-8px); }
   to   { transform: translateX(8px); }
-}
-
-@keyframes pulse-flake {
-  0%, 100% { opacity: 0.7; transform: scale(1) rotate(0deg); }
-  50%      { opacity: 1; transform: scale(1.1) rotate(15deg); }
 }
 
 html[data-animations="off"] .flake,

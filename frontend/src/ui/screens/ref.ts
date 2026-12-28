@@ -16,7 +16,7 @@ export async function renderRef(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:users" width="18" height="18"></iconify-icon>
-    РЕФЕРАЛКА
+    Рефералы
   `;
   container.appendChild(title);
 
@@ -46,15 +46,15 @@ export async function renderRef(container: HTMLElement): Promise<void> {
   content.innerHTML = `
     <div class="info-card">
       <div class="info-row"><span class="info-row-label">Приглашено</span><span class="info-row-value green">${data.referrals_count}</span></div>
-      <div class="info-row"><span class="info-row-label">Награда за друга</span><span class="info-row-value gold">💰 ${data.bonus_money.toLocaleString('ru-RU')} · 🎴 ${data.bonus_attempts}</span></div>
+      <div class="info-row"><span class="info-row-label">Награда за друга</span><span class="info-row-value gold">${data.bonus_money.toLocaleString('ru-RU')} монет, ${data.bonus_attempts} попыток</span></div>
       <div class="ref-link">${escapeHtml(data.link)}</div>
       <div class="shop-actions">
-        <button type="button" class="shop-btn primary" data-action="copy">📋 Копировать ссылку</button>
-        <button type="button" class="shop-btn" data-action="share">📤 Поделиться</button>
+        <button type="button" class="shop-btn primary" data-action="copy">Копировать ссылку</button>
+        <button type="button" class="shop-btn" data-action="share">Поделиться</button>
       </div>
     </div>
     <div class="info-card">
-      <div class="info-card-title"><iconify-icon icon="lucide:trophy" width="18" height="18"></iconify-icon> ТОП РЕФЕРЕРОВ</div>
+      <div class="info-card-title"><iconify-icon icon="lucide:trophy" width="18" height="18"></iconify-icon> Топ рефереров</div>
       ${top}
     </div>
   `;

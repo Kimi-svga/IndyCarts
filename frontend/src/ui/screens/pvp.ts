@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 
 interface BattleItem {
   id: number;
@@ -49,7 +50,7 @@ export async function renderPvp(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:swords" width="18" height="18"></iconify-icon>
-    PVP
+    PvP
   `;
   container.appendChild(title);
 
@@ -58,11 +59,11 @@ export async function renderPvp(container: HTMLElement): Promise<void> {
   actions.innerHTML = `
     <button class="pvp-btn primary" id="pvp-find">
       <iconify-icon icon="lucide:swords" width="18" height="18"></iconify-icon>
-      НАЙТИ ПРОТИВНИКА
+      Найти противника
     </button>
     <button class="pvp-btn default" id="pvp-duel">
       <iconify-icon icon="lucide:user-plus" width="18" height="18"></iconify-icon>
-      ВЫЗВАТЬ ПО НИКУ
+      Вызвать по нику
     </button>
   `;
   container.appendChild(actions);
@@ -96,20 +97,20 @@ export async function renderPvp(container: HTMLElement): Promise<void> {
             <div class="pvp-battle ${isIncoming ? 'incoming' : 'outgoing'}">
               <div class="pvp-battle-info">
                 <div class="pvp-battle-title">
-                  ${isIncoming ? '⚔️ Вызов от' : '📤 Вызов к'} <b>@${b.opponent_username}</b>
+                  ${isIncoming ? 'Вызов от' : 'Вызов к'} <b>@${b.opponent_username}</b>
                 </div>
-                <div class="pvp-battle-meta">💰 ${b.money_stake} монет</div>
+                <div class="pvp-battle-meta"><iconify-icon icon="lucide:coins" width="14" height="14" aria-hidden="true"></iconify-icon> ${b.money_stake} монет</div>
               </div>
               <div class="pvp-battle-actions">
                 ${
                   isIncoming
                     ? `
-                      <button class="pvp-mini-btn primary" data-action="accept" data-id="${b.id}">⚔️</button>
-                      <button class="pvp-mini-btn danger" data-action="decline" data-id="${b.id}">❌</button>
+                      <button class="pvp-mini-btn primary" data-action="accept" data-id="${b.id}" aria-label="Принять вызов"><iconify-icon icon="lucide:swords" width="16" height="16" aria-hidden="true"></iconify-icon></button>
+                      <button class="pvp-mini-btn danger" data-action="decline" data-id="${b.id}" aria-label="Отклонить вызов"><iconify-icon icon="lucide:x" width="16" height="16" aria-hidden="true"></iconify-icon></button>
                     `
                     : `
-                      <button class="pvp-mini-btn default" data-action="open" data-id="${b.id}">🎴</button>
-                      <button class="pvp-mini-btn danger" data-action="decline" data-id="${b.id}">❌</button>
+                      <button class="pvp-mini-btn default" data-action="open" data-id="${b.id}" aria-label="Открыть бой"><iconify-icon icon="lucide:layers" width="16" height="16" aria-hidden="true"></iconify-icon></button>
+                      <button class="pvp-mini-btn danger" data-action="decline" data-id="${b.id}" aria-label="Отклонить вызов"><iconify-icon icon="lucide:x" width="16" height="16" aria-hidden="true"></iconify-icon></button>
                     `
                 }
               </div>
@@ -171,7 +172,7 @@ function openDuelModal(onUpdate: () => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">⚔️ Вызвать игрока</div>
+    <div class="modal-title">Вызвать игрока</div>
     <div class="modal-subtitle">Введи @username</div>
     <input type="text" id="duel-username" class="modal-input" placeholder="@username"
       autocorrect="off" autocapitalize="off" spellcheck="false" />
@@ -224,7 +225,7 @@ async function openBattleModal(battleId: number, onUpdate: () => void): Promise<
                     ? `<img src="${c.image_url}" alt="${escapeHtml(c.name)}" loading="lazy" />`
                     : '<iconify-icon icon="lucide:car" width="40" height="40"></iconify-icon>'
                 }
-                ${c.is_chosen ? '<div class="pvp-card-check">✓</div>' : ''}
+                ${c.is_chosen ? '<div class="pvp-card-check"><iconify-icon icon="lucide:check" width="14" height="14" aria-hidden="true"></iconify-icon></div>' : ''}
               </div>
               <div class="pvp-card-name">${escapeHtml(c.name)}</div>
               <div class="pvp-card-price">${c.price.toLocaleString('ru-RU')}</div>
@@ -234,12 +235,12 @@ async function openBattleModal(battleId: number, onUpdate: () => void): Promise<
         .join('');
 
       modal.show(`
-        <div class="modal-title">⚔️ Бой #${battle.id}</div>
+        <div class="modal-title">Бой #${battle.id}</div>
         <div class="modal-subtitle">${battle.challenger} vs ${battle.opponent ?? '?'}</div>
         <div class="pvp-status">Выбрано карт: <b>${battle.chosen_count} / ${battle.max_stakes}</b></div>
         <div class="pvp-cards-grid">${cardsHtml}</div>
         <div class="modal-actions">
-          <button class="modal-action primary" id="pvp-ready">ГОТОВ</button>
+          <button class="modal-action primary" id="pvp-ready">Готов</button>
           <button class="modal-action default" id="pvp-close">Закрыть</button>
         </div>
       `);
@@ -270,10 +271,10 @@ async function openBattleModal(battleId: number, onUpdate: () => void): Promise<
 
           if (res.both_ready) {
             modal.close();
-            showToast('⚔️ Бой завершён!', 'success');
+            showToast('Бой завершён!', 'success');
             onUpdate();
           } else {
-            showToast('✅ Ждём противника...', 'info');
+            showToast('Ждём противника...', 'info');
           }
         } catch (e) {
           const err = e as { message?: string };
@@ -289,19 +290,6 @@ async function openBattleModal(battleId: number, onUpdate: () => void): Promise<
   };
 
   await render();
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

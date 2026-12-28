@@ -4,6 +4,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { iconHtml } from '@/ui/components/icon';
 import { showToast } from '@/ui/components/toast';
 
 interface ShopItem {
@@ -74,7 +75,7 @@ export async function renderWinterShop(container: HTMLElement): Promise<void> {
         <div class="shop-item-img">
           ${item.image_url
             ? `<img src="${escapeAttr(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy" style="width:100%;height:100%;object-fit:contain;" />`
-            : `<iconify-icon icon="${escapeAttr(item.icon)}" width="32" height="32"></iconify-icon>`}
+            : `${iconHtml(item.icon, 32)}`}
         </div>
         <div class="shop-item-body">
           <div class="shop-item-name">${escapeHtml(item.name)}</div>

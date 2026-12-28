@@ -20,7 +20,7 @@ interface RatingResponse {
   eternal: TopUser[];
 }
 
-const MEDALS = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+const MEDALS = ['#1', '#2', '#3', '#4', '#5', '#6', '#7', '#8', '#9', '#10'];
 
 export async function renderRating(container: HTMLElement): Promise<void> {
   const title = document.createElement('div');
@@ -28,16 +28,16 @@ export async function renderRating(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:trophy" width="18" height="18"></iconify-icon>
-    РЕЙТИНГ
+    Рейтинг
   `;
   container.appendChild(title);
 
   const tabs = document.createElement('div');
   tabs.className = 'rating-tabs';
   tabs.innerHTML = `
-    <button class="rating-tab active" data-tab="money">💰 Баланс</button>
-    <button class="rating-tab" data-tab="season">⚔️ Сезон</button>
-    <button class="rating-tab" data-tab="eternal">👑 Вечный</button>
+    <button class="rating-tab active" data-tab="money"><iconify-icon icon="lucide:coins" width="16" height="16" aria-hidden="true"></iconify-icon> Баланс</button>
+    <button class="rating-tab" data-tab="season"><iconify-icon icon="lucide:swords" width="16" height="16" aria-hidden="true"></iconify-icon> Сезон</button>
+    <button class="rating-tab" data-tab="eternal"><iconify-icon icon="lucide:crown" width="16" height="16" aria-hidden="true"></iconify-icon> Вечный</button>
   `;
   container.appendChild(tabs);
 
@@ -63,13 +63,13 @@ export async function renderRating(container: HTMLElement): Promise<void> {
 
         let value = '';
         if (tab === 'money') {
-          value = `💰 ${u.balance.toLocaleString('ru-RU')}`;
+          value = `${u.balance.toLocaleString('ru-RU')} монет`;
         } else if (tab === 'season') {
-          value = `⚔️ ${u.pvp_rating} (${u.pvp_wins_total}W/${u.pvp_losses_total}L)`;
+          value = `${u.pvp_rating} PvP (${u.pvp_wins_total}W/${u.pvp_losses_total}L)`;
         } else {
           const total = u.pvp_wins_total + u.pvp_losses_total;
           const wr = total > 0 ? ((u.pvp_wins_total / total) * 100).toFixed(1) : '0.0';
-          value = `👑 ${u.pvp_wins_total}W · WR ${wr}%`;
+          value = `${u.pvp_wins_total}W · WR ${wr}%`;
         }
 
         return `

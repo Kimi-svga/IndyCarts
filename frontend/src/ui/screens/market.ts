@@ -3,6 +3,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { showToast } from '@/ui/components/toast';
 
 interface MarketCard {
   id: number;
@@ -18,13 +19,13 @@ interface MarketCard {
 }
 
 const RARITY_LABEL: Record<string, string> = {
-  basic: 'BASIC',
-  rare: 'RARE',
-  epic: 'EPIC',
-  mythic: 'MYTHIC',
-  legendary: 'LEGENDARY',
-  limited: 'LIMITED',
-  season: 'SEASON',
+  basic: 'Basic',
+  rare: 'Rare',
+  epic: 'Epic',
+  mythic: 'Mythic',
+  legendary: 'Legendary',
+  limited: 'Limited',
+  season: 'Season',
 };
 
 export async function renderMarket(container: HTMLElement): Promise<void> {
@@ -33,7 +34,7 @@ export async function renderMarket(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:trending-up" width="18" height="18"></iconify-icon>
-    БИРЖА
+    Биржа
   `;
   container.appendChild(title);
 
@@ -77,7 +78,7 @@ export async function renderMarket(container: HTMLElement): Promise<void> {
                   ? `<img src="${c.image_url}" alt="${escapeHtml(c.name)}" loading="lazy" />`
                   : '<iconify-icon icon="lucide:car" width="48" height="48"></iconify-icon>'
               }
-              <div class="market-buy-badge">💰</div>
+              <div class="market-buy-badge"><iconify-icon icon="lucide:coins" width="14" height="14" aria-hidden="true"></iconify-icon></div>
             </div>
             <div class="card-info">
               <div class="card-name">${escapeHtml(c.name)}</div>
@@ -107,7 +108,7 @@ export async function renderMarket(container: HTMLElement): Promise<void> {
             '/api/market/buy',
             { method: 'POST', body: JSON.stringify({ card_id: cardId }) },
           );
-          showToast(`✅ Куплено: ${res.card_name}`, 'success');
+          showToast(`Куплено: ${res.card_name}`, 'success');
           await render();
         } catch (e) {
           const err = e as { message?: string };
@@ -118,19 +119,6 @@ export async function renderMarket(container: HTMLElement): Promise<void> {
   };
 
   await render();
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

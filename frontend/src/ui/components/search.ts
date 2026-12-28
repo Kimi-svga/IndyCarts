@@ -18,7 +18,7 @@ export function openSearchModal(onPick: (username: string) => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">🔍 Поиск игрока</div>
+    <div class="modal-title">Поиск игрока</div>
     <input
       type="text"
       id="search-query"
@@ -63,7 +63,7 @@ export function openSearchModal(onPick: (username: string) => void): void {
             <div class="search-result" data-username="${escapeAttr(u.username)}">
               <div class="search-result-avatar">${escapeHtml(u.username[0] ?? '?')}</div>
               <div class="search-result-name">@${escapeHtml(u.username)}</div>
-              <div class="search-result-meta">⚔️ ${u.pvp_rating}</div>
+              <div class="search-result-meta"><iconify-icon icon="lucide:swords" width="14" height="14" aria-hidden="true"></iconify-icon> ${u.pvp_rating}</div>
             </div>
           `,
         )

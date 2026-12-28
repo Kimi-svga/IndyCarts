@@ -71,6 +71,15 @@ async def get_me(user: User = Depends(get_current_user)):
         if admin_role:
             badges.append("admin")
 
+        if user.telegram_id in settings.OWNER_IDS:
+            role = "owner"
+        elif user.telegram_id in settings.ADMIN_IDS:
+            role = "admin"
+        elif admin_role:
+            role = admin_role.role
+        else:
+            role = "player"
+
         clan_profile = await _get_clan_profile(session, user)
 
     return {
@@ -92,6 +101,7 @@ async def get_me(user: User = Depends(get_current_user)):
         "badges": badges,
         "custom_title": user.custom_title,
         "snowflakes": user.snowflakes,
+        "role": role,
         "clan": clan_profile,
 
     }

@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 
 interface AuctionLot {
   id: number;
@@ -27,7 +28,7 @@ export async function renderAuction(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:target" width="18" height="18"></iconify-icon>
-    АУКЦИОН
+    Аукцион
   `;
   container.appendChild(title);
 
@@ -76,14 +77,14 @@ export async function renderAuction(container: HTMLElement): Promise<void> {
               <div class="auction-name">${escapeHtml(lot.card_name)}</div>
               <div class="auction-meta">@${escapeHtml(lot.seller)} · ${lot.bid_count} ставок</div>
               <div class="auction-price">
-                💰 ${price.toLocaleString('ru-RU')}
+                <iconify-icon icon="lucide:coins" width="14" height="14" aria-hidden="true"></iconify-icon> ${price.toLocaleString('ru-RU')}
                 ${lot.current_bidder ? `<span class="auction-bidder">@${escapeHtml(lot.current_bidder)}</span>` : ''}
               </div>
-              <div class="auction-time">⏰ ${timeStr}</div>
+              <div class="auction-time"><iconify-icon icon="lucide:clock" width="14" height="14" aria-hidden="true"></iconify-icon> ${timeStr}</div>
             </div>
             <div class="auction-actions">
-              <button class="auction-mini-btn primary" data-bid="${lot.id}">💰</button>
-              ${lot.buyout_price ? `<button class="auction-mini-btn default" data-buyout="${lot.id}">⚡</button>` : ''}
+              <button class="auction-mini-btn primary" data-bid="${lot.id}" aria-label="Сделать ставку"><iconify-icon icon="lucide:coins" width="16" height="16" aria-hidden="true"></iconify-icon></button>
+              ${lot.buyout_price ? `<button class="auction-mini-btn default" data-buyout="${lot.id}" aria-label="Выкупить лот"><iconify-icon icon="lucide:zap" width="16" height="16" aria-hidden="true"></iconify-icon></button>` : ''}
             </div>
           </div>
         `;
@@ -115,7 +116,7 @@ export async function renderAuction(container: HTMLElement): Promise<void> {
             method: 'POST',
             body: JSON.stringify({ lot_id: id }),
           });
-          showToast('⚡ Куплено!', 'success');
+          showToast('Куплено!', 'success');
           await render();
         } catch (err) {
           const e2 = err as { message?: string };
@@ -133,7 +134,7 @@ function openBidModal(lot: AuctionLot, onUpdate: () => void): void {
   const minBid = Math.max(lot.current_bid + 1, lot.start_price);
 
   modal.show(`
-    <div class="modal-title">💰 Ставка</div>
+    <div class="modal-title">Ставка</div>
     <div class="modal-subtitle">${escapeHtml(lot.card_name)}</div>
     <div class="info-row"><span class="info-row-label">Текущая</span><span class="info-row-value">${(lot.current_bid || lot.start_price).toLocaleString('ru-RU')}</span></div>
     <div class="info-row"><span class="info-row-label">Минимум</span><span class="info-row-value gold">${minBid.toLocaleString('ru-RU')}</span></div>
@@ -161,7 +162,7 @@ function openBidModal(lot: AuctionLot, onUpdate: () => void): void {
         body: JSON.stringify({ lot_id: lot.id, amount }),
       });
       modal.close();
-      showToast(`✅ Ставка ${amount.toLocaleString('ru-RU')}`, 'success');
+      showToast(`Ставка ${amount.toLocaleString('ru-RU')}`, 'success');
       onUpdate();
     } catch (e) {
       const err = e as { message?: string };
@@ -177,18 +178,6 @@ function formatTime(minutes: number): string {
   const m = minutes % 60;
   if (h < 24) return `${h}ч ${m}м`;
   return `${Math.floor(h / 24)}д ${h % 24}ч`;
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

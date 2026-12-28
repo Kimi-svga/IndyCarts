@@ -71,7 +71,7 @@ export class SettingsModal {
     this.content.innerHTML = `
       <div class="settings-title">
         <iconify-icon icon="lucide:settings" width="20" height="20"></iconify-icon>
-        ВНЕШНИЙ ВИД
+        Внешний вид
       </div>
 
       <div class="setting-group">
@@ -165,7 +165,7 @@ export class SettingsModal {
 
       <button class="settings-reset" id="settings-reset">
         <iconify-icon icon="lucide:rotate-ccw" width="16" height="16"></iconify-icon>
-        СБРОСИТЬ
+        Сбросить
       </button>
     `;
 

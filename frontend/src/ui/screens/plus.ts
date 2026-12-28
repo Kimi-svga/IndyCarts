@@ -1,4 +1,5 @@
 import { apiFetch } from '@/api/client';
+import { iconHtml } from '@/ui/components/icon';
 import { openTelegramLink } from '@/ui/components/links';
 import { showToast } from '@/ui/components/toast';
 
@@ -62,7 +63,7 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
 
     const benefitsHtml = benefits.map((benefit) => `
       <div class="info-row plus-benefit">
-        <iconify-icon icon="${escapeAttr(benefit.icon)}" width="20" height="20"></iconify-icon>
+        ${iconHtml(benefit.icon, 20)}
         <div class="plus-benefit-body">
           <div class="plus-benefit-title">${escapeHtml(benefit.title)} · <span class="gold">${escapeHtml(benefit.value)}</span></div>
           <div class="plus-benefit-desc">${escapeHtml(benefit.desc)}</div>
@@ -74,19 +75,19 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
       <div class="info-card plus-status ${info.is_active ? 'active' : ''}">
         <div class="info-row"><span class="info-row-label">Статус</span><span class="info-row-value ${info.is_active ? 'green' : ''}">${info.is_active ? 'Активна' : 'Не активна'}</span></div>
         <div class="info-row"><span class="info-row-label">Срок</span><span class="info-row-value">${info.is_active ? `${formatDate(info.expires_at)} · ${info.days_left} дн.` : '—'}</span></div>
-        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.duration_days} дн. · ${info.price_stars} ⭐ / ${info.price_coins.toLocaleString('ru-RU')}</span></div>
-        <div class="info-row"><span class="info-row-label">Год · −${info.annual_discount_percent}%</span><span class="info-row-value gold">${info.annual_duration_days} дн. · ${info.annual_price_stars} ⭐ / ${info.annual_price_coins.toLocaleString('ru-RU')}</span></div>
-        <div class="info-row"><span class="info-row-label">Баланс</span><span class="info-row-value gold">💰 ${info.balance.toLocaleString('ru-RU')}</span></div>
+        <div class="info-row"><span class="info-row-label">Месяц</span><span class="info-row-value">${info.duration_days} дн., ${info.price_stars} звёзд или ${info.price_coins.toLocaleString('ru-RU')} монет</span></div>
+        <div class="info-row"><span class="info-row-label">Год · −${info.annual_discount_percent}%</span><span class="info-row-value gold">${info.annual_duration_days} дн., ${info.annual_price_stars} звёзд или ${info.annual_price_coins.toLocaleString('ru-RU')} монет</span></div>
+        <div class="info-row"><span class="info-row-label">Баланс</span><span class="info-row-value gold">${info.balance.toLocaleString('ru-RU')} монет</span></div>
         ${info.is_active ? `<div class="info-row"><span class="info-row-label">Ежедневный кейс</span><span class="info-row-value">${info.daily_case_available ? 'Доступен' : 'Получен сегодня'}</span></div>` : ''}
         <div class="shop-actions">
-          <button type="button" class="shop-btn primary" data-action="coins">${info.is_active ? 'Продлить месяц' : 'Купить месяц'} · ${info.price_coins.toLocaleString('ru-RU')}</button>
-          <button type="button" class="shop-btn" data-action="coins-annual">${info.is_active ? 'Продлить год' : 'Купить год'} · ${info.annual_price_coins.toLocaleString('ru-RU')} (−${info.annual_discount_percent}%)</button>
-          <button type="button" class="shop-btn" data-action="stars">⭐ Месяц/год звёздами — в боте</button>
-          ${info.daily_case_available ? '<button type="button" class="shop-btn" data-action="case">🎁 Открыть ежедневный кейс</button>' : ''}
+          <button type="button" class="shop-btn primary" data-action="coins">${info.is_active ? 'Продлить месяц' : 'Купить месяц'} за ${info.price_coins.toLocaleString('ru-RU')} монет</button>
+          <button type="button" class="shop-btn" data-action="coins-annual">${info.is_active ? 'Продлить год' : 'Купить год'} за ${info.annual_price_coins.toLocaleString('ru-RU')} монет (−${info.annual_discount_percent}%)</button>
+          <button type="button" class="shop-btn" data-action="stars">Месяц или год звёздами в боте</button>
+          ${info.daily_case_available ? '<button type="button" class="shop-btn" data-action="case">Открыть ежедневный кейс</button>' : ''}
         </div>
       </div>
       <div class="info-card">
-        <div class="info-card-title"><iconify-icon icon="lucide:gem" width="18" height="18"></iconify-icon> БОНУСЫ ПОДПИСКИ</div>
+        <div class="info-card-title"><iconify-icon icon="lucide:gem" width="18" height="18"></iconify-icon> Бонусы подписки</div>
         ${benefitsHtml}
       </div>
     `;
@@ -123,7 +124,7 @@ export async function renderPlus(container: HTMLElement): Promise<void> {
       button.disabled = true;
       try {
         const result = await apiFetch<PlusCardResponse>('/api/plus/daily-case', { method: 'POST' });
-        showToast(`🎁 ${result.card.name} · ${result.card.rarity}`, 'success');
+        showToast(`Получена карта: ${result.card.name} (${result.card.rarity})`, 'success');
         await render();
       } catch (e) {
         const err = e as { message?: string };
@@ -145,8 +146,4 @@ function formatDate(value: string | null): string {
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function escapeAttr(text: string): string {
-  return escapeHtml(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

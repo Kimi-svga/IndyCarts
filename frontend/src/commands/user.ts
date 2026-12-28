@@ -102,7 +102,7 @@ export const userCommand: Command = {
         const rows = users.map((u) => [
           `@${u.username}`,
           u.balance.toLocaleString('ru-RU'),
-          u.plusTier === 'indy_plus' ? '💎' : '—',
+          u.plusTier === 'indy_plus' ? 'Indy+' : '—',
         ]);
 
         return Result.table(['Username', 'Баланс', 'Indy+'], rows);

@@ -60,7 +60,6 @@
   font-weight: 600;
   letter-spacing: 1px;
   color: var(--text-mute, rgba(255, 255, 255, 0.4));
-  text-transform: uppercase;
   margin-bottom: 8px;
 }
 

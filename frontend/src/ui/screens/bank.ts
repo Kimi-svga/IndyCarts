@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 
 interface ActiveLoan {
   id: number;
@@ -31,7 +32,7 @@ export async function renderBank(container: HTMLElement): Promise<void> {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:landmark" width="18" height="18"></iconify-icon>
-    P4/9 BANK
+    Банк
   `;
   container.appendChild(title);
 
@@ -57,14 +58,14 @@ export async function renderBank(container: HTMLElement): Promise<void> {
     if (loan) {
       const warn =
         loan.status === 'overdue'
-          ? '<div class="bank-warning">⚠️ ПРОСРОЧКА!</div>'
+          ? '<div class="bank-warning">Просрочка!</div>'
           : loan.days_left <= 3
-            ? `<div class="bank-warning">⚠️ Осталось ${loan.days_left} дней!</div>`
+            ? `<div class="bank-warning">Осталось ${loan.days_left} дней!</div>`
             : '';
 
       loanHtml = `
         <div class="info-card">
-          <div class="info-card-title">📋 Активный кредит</div>
+          <div class="info-card-title">Активный кредит</div>
           <div class="info-row"><span class="info-row-label">Взято</span><span class="info-row-value">${loan.principal.toLocaleString('ru-RU')}</span></div>
           <div class="info-row"><span class="info-row-label">Ставка</span><span class="info-row-value">${(loan.rate * 100).toFixed(0)}%</span></div>
           <div class="info-row"><span class="info-row-label">К возврату</span><span class="info-row-value">${loan.total_due.toLocaleString('ru-RU')}</span></div>
@@ -76,7 +77,7 @@ export async function renderBank(container: HTMLElement): Promise<void> {
     } else {
       loanHtml = `
         <div class="info-card">
-          <div class="info-card-title">💵 Взять кредит</div>
+          <div class="info-card-title">Взять кредит</div>
           <div class="info-row"><span class="info-row-label">Лимит</span><span class="info-row-value gold">${info.max_loan.toLocaleString('ru-RU')}</span></div>
           <div class="info-row"><span class="info-row-label">Ставка</span><span class="info-row-value">15–30%</span></div>
           <div class="info-row"><span class="info-row-label">Срок</span><span class="info-row-value">7–45 дней</span></div>
@@ -102,13 +103,13 @@ export async function renderBank(container: HTMLElement): Promise<void> {
             ? `
               <button class="bank-btn primary" id="bank-repay">
                 <iconify-icon icon="lucide:coins" width="18" height="18"></iconify-icon>
-                ПОГАСИТЬ
+                Погасить
               </button>
             `
             : `
               <button class="bank-btn primary" id="bank-loan">
                 <iconify-icon icon="lucide:landmark" width="18" height="18"></iconify-icon>
-                ВЗЯТЬ КРЕДИТ
+                Взять кредит
               </button>
             `
         }
@@ -131,7 +132,7 @@ function openLoanModal(maxLoan: number, onUpdate: () => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">💵 Взять кредит</div>
+    <div class="modal-title">Взять кредит</div>
     <div class="modal-subtitle">Максимум: ${maxLoan.toLocaleString('ru-RU')}</div>
     <input type="number" id="loan-amount" class="modal-input" placeholder="50000" />
     <div class="modal-actions">
@@ -157,7 +158,7 @@ function openLoanModal(maxLoan: number, onUpdate: () => void): void {
         { method: 'POST', body: JSON.stringify({ amount }) },
       );
       modal.close();
-      showToast(`✅ Кредит: +${res.amount.toLocaleString('ru-RU')}`, 'success');
+      showToast(`Кредит: +${res.amount.toLocaleString('ru-RU')}`, 'success');
       onUpdate();
     } catch (e) {
       const err = e as { message?: string };
@@ -170,7 +171,7 @@ function openRepayModal(remaining: number, onUpdate: () => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">💰 Погасить кредит</div>
+    <div class="modal-title">Погасить кредит</div>
     <div class="modal-subtitle">Остаток: ${remaining.toLocaleString('ru-RU')}</div>
     <input type="number" id="repay-amount" class="modal-input" placeholder="${remaining}" />
     <div class="modal-actions">
@@ -205,7 +206,7 @@ async function doRepay(amount: number, modal: Modal, onUpdate: () => void): Prom
       { method: 'POST', body: JSON.stringify({ amount }) },
     );
     modal.close();
-    const msg = res.closes_loan ? `✅ Кредит закрыт! ${res.trust_msg}` : `✅ Погашено ${res.amount.toLocaleString('ru-RU')}`;
+    const msg = res.closes_loan ? `Кредит закрыт! ${res.trust_msg}` : `Погашено ${res.amount.toLocaleString('ru-RU')}`;
     showToast(msg, 'success');
     onUpdate();
   } catch (e) {
@@ -213,16 +214,3 @@ async function doRepay(amount: number, modal: Modal, onUpdate: () => void): Prom
     showToast(err.message ?? 'Ошибка', 'error');
   }
 }
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
-} 

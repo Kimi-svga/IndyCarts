@@ -4,9 +4,10 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { iconHtml } from '@/ui/components/icon';
 import { showToast } from '@/ui/components/toast';
 
-// ⚠️ ВАЖНО: Обновили интерфейс под новые поля из API
+// ВАЖНО: Обновили интерфейс под новые поля из API
 interface AdventDay {
   day: number;
   is_opened: boolean;
@@ -71,7 +72,7 @@ export async function renderAdvent(container: HTMLElement): Promise<void> {
               ${d.is_opened || !d.is_available ? 'disabled' : ''}>
         <div class="advent-day-num">${d.day}</div>
         <div class="advent-day-label">
-          <iconify-icon icon="${escapeAttr(d.icon)}" width="12" height="12"></iconify-icon>
+          ${iconHtml(d.icon, 12)}
           <span>${escapeHtml(d.label)}</span>
         </div>
       </button>
@@ -105,8 +106,4 @@ async function openDay(day: number, onDone: () => Promise<void>): Promise<void> 
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function escapeAttr(text: string): string {
-  return text.replace(/[^a-z0-9:-]/gi, '');
 }

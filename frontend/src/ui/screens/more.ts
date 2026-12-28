@@ -19,7 +19,7 @@ export function renderMore(container: HTMLElement, router: Router): void {
   title.style.padding = '0 4px';
   title.innerHTML = `
     <iconify-icon icon="lucide:layout-grid" width="18" height="18"></iconify-icon>
-    ЕЩЁ
+    Ещё
   `;
   container.appendChild(title);
   container.appendChild(createBentoGrid(ITEMS, router));

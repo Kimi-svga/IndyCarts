@@ -60,13 +60,13 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const ACCENTS: Record<Accent, { color: string; hover: string; soft: string; text: string; darkText: string; label: string }> = {
-  red:    { color: '#e10600', hover: '#ff1801', soft: 'rgba(225, 6, 0, 0.15)',    text: '#b91c1c', darkText: '#ff8a80', label: '🔴 Красный' },
-  blue:   { color: '#3b82f6', hover: '#60a5fa', soft: 'rgba(59, 130, 246, 0.15)', text: '#1d4ed8', darkText: '#93c5fd', label: '🔵 Синий' },
-  green:  { color: '#22c55e', hover: '#4ade80', soft: 'rgba(34, 197, 94, 0.15)',  text: '#166534', darkText: '#86efac', label: '🟢 Зелёный' },
-  orange: { color: '#f97316', hover: '#fb923c', soft: 'rgba(249, 115, 22, 0.15)', text: '#9a3412', darkText: '#fdba74', label: '🟠 Оранжевый' },
-  purple: { color: '#8b5cf6', hover: '#a78bfa', soft: 'rgba(139, 92, 246, 0.15)', text: '#6d28d9', darkText: '#c4b5fd', label: '🟣 Фиолетовый' },
-  gold:   { color: '#d4a017', hover: '#eab308', soft: 'rgba(212, 160, 23, 0.15)', text: '#854d0e', darkText: '#fde68a', label: '🟡 Золотой' },
-  mono:   { color: '#a1a1aa', hover: '#d4d4d8', soft: 'rgba(161, 161, 170, 0.15)', text: '#52525b', darkText: '#e4e4e7', label: '⚪ Монохром' },
+  red:    { color: '#e10600', hover: '#ff1801', soft: 'rgba(225, 6, 0, 0.15)',    text: '#b91c1c', darkText: '#ff8a80', label: 'Красный' },
+  blue:   { color: '#3b82f6', hover: '#60a5fa', soft: 'rgba(59, 130, 246, 0.15)', text: '#1d4ed8', darkText: '#93c5fd', label: 'Синий' },
+  green:  { color: '#22c55e', hover: '#4ade80', soft: 'rgba(34, 197, 94, 0.15)',  text: '#166534', darkText: '#86efac', label: 'Зелёный' },
+  orange: { color: '#f97316', hover: '#fb923c', soft: 'rgba(249, 115, 22, 0.15)', text: '#9a3412', darkText: '#fdba74', label: 'Оранжевый' },
+  purple: { color: '#8b5cf6', hover: '#a78bfa', soft: 'rgba(139, 92, 246, 0.15)', text: '#6d28d9', darkText: '#c4b5fd', label: 'Фиолетовый' },
+  gold:   { color: '#d4a017', hover: '#eab308', soft: 'rgba(212, 160, 23, 0.15)', text: '#854d0e', darkText: '#fde68a', label: 'Золотой' },
+  mono:   { color: '#a1a1aa', hover: '#d4d4d8', soft: 'rgba(161, 161, 170, 0.15)', text: '#52525b', darkText: '#e4e4e7', label: 'Монохром' },
 };
 
 export const THEME_PRESETS: Record<ThemePreset, ThemePresetDefinition> = {
@@ -221,10 +221,6 @@ function applyPalette(root: HTMLElement, palette: ThemePalette): void {
     '--glass-border': palette.glassBorder,
   };
   Object.entries(variables).forEach(([name, value]) => root.style.setProperty(name, value));
-  root.style.setProperty(
-    '--bg-gradient',
-    `radial-gradient(ellipse at 50% -10%, color-mix(in srgb, ${palette.ambient} 24%, transparent) 0%, transparent 62%), radial-gradient(ellipse at 100% 100%, color-mix(in srgb, ${palette.ambientSecondary} 14%, transparent) 0%, transparent 55%)`,
-  );
 }
 
 export function applySettings(s: Settings): void {
@@ -295,7 +291,6 @@ export function applySettings(s: Settings): void {
   }
 
   root.style.setProperty('--accent-text', theme === 'dark' ? activeDarkText : activeText);
-  root.style.setProperty('--accent-gradient', `linear-gradient(135deg, ${activeAccent}, ${activeHover})`);
 
   if (window.Telegram?.WebApp) {
     try {

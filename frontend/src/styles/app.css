@@ -184,7 +184,6 @@
   font-size: 10px;
   letter-spacing: 1px;
   color: var(--text-mute);
-  text-transform: uppercase;
   font-family: var(--font-body);
 }
 
@@ -340,7 +339,6 @@
   letter-spacing: 1px;
   line-height: 1;
   z-index: 1;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .card-count {
@@ -694,11 +692,11 @@
   display: block;
 }
 
-.drop-card.legendary { border-color: var(--yellow); box-shadow: 0 0 40px rgba(251, 191, 36, 0.4); }
-.drop-card.limited { border-color: var(--red); box-shadow: 0 0 40px rgba(239, 68, 68, 0.5); }
-.drop-card.mythic { border-color: var(--orange); box-shadow: 0 0 40px rgba(249, 115, 22, 0.4); }
-.drop-card.epic { border-color: var(--purple); box-shadow: 0 0 40px rgba(139, 92, 246, 0.4); }
-.drop-card.rare { border-color: var(--green); box-shadow: 0 0 40px rgba(40, 200, 64, 0.3); }
+.drop-card.legendary { border-color: var(--yellow); }
+.drop-card.limited { border-color: var(--red); }
+.drop-card.mythic { border-color: var(--orange); }
+.drop-card.epic { border-color: var(--purple); }
+.drop-card.rare { border-color: var(--green); }
 
 .drop-card-number {
   position: absolute;
@@ -710,7 +708,6 @@
   color: rgba(255, 255, 255, 0.2);
   letter-spacing: 1px;
   line-height: 1;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .drop-card-name {
@@ -818,7 +815,7 @@
 .drop-x10-stage { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 12px; }
 .drop-x10-stage[hidden], .drop-x10-result[hidden] { display: none; }
 .drop-x10-deck { position: relative; width: 104px; height: 140px; }
-.drop-x10-deck span, .drop-x10-summary-deck span { position: absolute; inset: 0; display: block; background: linear-gradient(145deg, var(--bg-3), var(--bg-2)); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); }
+.drop-x10-deck span, .drop-x10-summary-deck span { position: absolute; inset: 0; display: block; background: var(--bg-3); border: 1px solid var(--line-2); border-radius: 12px; }
 .drop-x10-deck span::after, .drop-x10-summary-deck span::after { content: ''; position: absolute; inset: 8px; border: 1px solid var(--accent-soft); border-radius: 8px; }
 .drop-x10-deck span:nth-child(1) { transform: translate(-10px, 5px) rotate(-10deg); }
 .drop-x10-deck span:nth-child(2) { transform: translate(8px, 3px) rotate(8deg); }
@@ -1302,7 +1299,6 @@
 .clan-stat-label {
   font-size: 10px;
   color: var(--text-mute);
-  text-transform: uppercase;
   margin-top: 2px;
 }
 
@@ -1611,11 +1607,7 @@
   align-items: center;
   gap: 14px;
   padding: 20px 16px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 8%, transparent) 0%,
-    transparent 100%
-  );
+  background: var(--bg-2);
   border-bottom: 1px solid var(--line);
   margin-bottom: 4px;
 }
@@ -1634,7 +1626,6 @@
   font-weight: 800;
   color: var(--text);
   flex-shrink: 0;
-  text-transform: uppercase;
 }
 
 .menu-hero-info {
@@ -1665,7 +1656,6 @@
   font-weight: 700;
   letter-spacing: 0.5px;
   color: var(--accent);
-  text-transform: uppercase;
 }
 
 .menu-hero-balance {
@@ -1685,7 +1675,6 @@
   font-size: 10px;
   letter-spacing: 1px;
   color: var(--text-mute);
-  text-transform: uppercase;
 }
 
 /* ═══ BADGES ═══ */
@@ -1719,11 +1708,7 @@
   gap: 12px;
   margin: 16px 16px 8px;
   padding: 14px 16px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--purple) 12%, transparent),
-    color-mix(in srgb, var(--accent) 6%, transparent)
-  );
+  background: color-mix(in srgb, var(--purple) 8%, var(--bg-2));
   border: 1px solid color-mix(in srgb, var(--purple) 35%, transparent);
   border-radius: var(--radius);
   cursor: pointer;
@@ -1851,7 +1836,6 @@
   font-weight: 700;
   color: var(--accent);
   flex-shrink: 0;
-  text-transform: uppercase;
 }
 
 .search-result-name {
@@ -1882,11 +1866,7 @@
   align-items: center;
   text-align: center;
   padding: 24px 20px 20px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 6%, transparent) 0%,
-    transparent 100%
-  );
+  background: transparent;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1904,7 +1884,6 @@
   font-weight: 800;
   color: var(--text);
   margin-bottom: 12px;
-  text-transform: uppercase;
 }
 
 .profile-username-row {
@@ -1968,7 +1947,6 @@
   font-size: 10px;
   letter-spacing: 1px;
   color: var(--text-mute);
-  text-transform: uppercase;
 }
 
 /* ─── Действия ─── */
@@ -1993,7 +1971,6 @@
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--text-dim);
-  text-transform: uppercase;
   padding: 8px 16px;
 }
 
@@ -2014,32 +1991,12 @@
   display: none;
   color: #e63946;
   margin-left: 2px;
-  filter: drop-shadow(0 0 6px rgba(230, 57, 70, 0.5));
 }
 
 body.winter .winter-flake {
   display: inline-block;
-  animation: pulse-flake 3s ease-in-out infinite;
 }
 
-/* MERGE — леденцовые полосы */
-body.winter .app-header-title span {
-  background: repeating-linear-gradient(
-    45deg,
-    #e63946 0px,
-    #e63946 5px,
-    #ffffff 5px,
-    #ffffff 10px
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-
-[data-theme="light"] body.winter .app-header-title span {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
-}
 
 /* Леденец-пасхалка */
 .candy-btn {
@@ -2063,13 +2020,6 @@ body.winter .candy-btn { display: flex; }
 .candy-btn svg {
   width: 30px;
   height: 30px;
-  filter: drop-shadow(0 0 8px rgba(230, 57, 70, 0.5));
-  animation: candy-sway 3s ease-in-out infinite;
-}
-
-@keyframes candy-sway {
-  0%, 100% { transform: rotate(-8deg); }
-  50%      { transform: rotate(8deg); }
 }
 
 /* Стекло на карточках (зимой) */
@@ -2105,17 +2055,13 @@ body.winter .info-card {
 }
 
 body.winter .app-bottom-nav { border-top-color: rgba(74, 168, 224, 0.15); }
-body.winter .app-nav-item.active {
-  filter: drop-shadow(0 0 8px rgba(74, 168, 224, 0.4));
-}
 
 body.winter .menu-hero {
-  background: linear-gradient(180deg, rgba(74, 168, 224, 0.10) 0%, transparent 100%);
+  background: color-mix(in srgb, #4aa8e0 8%, var(--bg-2));
 }
 
 body.winter .drop-btn:not(:disabled) {
-  background: linear-gradient(135deg, #4aa8e0, #2c7fb8);
-  box-shadow: 0 4px 15px rgba(74, 168, 224, 0.3);
+  background: #4aa8e0;
 }
 
 /* Промо-блоки (адвент, магазин) */
@@ -2391,7 +2337,7 @@ body.winter .shop-item {
   top: 80px;
   left: 50%;
   transform: translateX(-50%) translateY(-20px);
-  background: linear-gradient(135deg, #e63946, #b91c1c);
+  background: #e63946;
   color: white;
   padding: 14px 24px;
   border-radius: 12px;
@@ -2601,7 +2547,6 @@ body.winter .shop-item {
   color: var(--text-mute);
   font-size: 10px;
   letter-spacing: 0.7px;
-  text-transform: uppercase;
 }
 
 .profile-tile-value {

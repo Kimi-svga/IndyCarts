@@ -4,6 +4,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { showToast } from '@/ui/components/toast';
 import { BADGE_INFO, type BadgeType, showBadgeModal } from '../components/badges';
 
 interface PlayerCard {
@@ -85,7 +86,7 @@ export async function renderPlayer(
     </div>
     ${profile.clan ? `
       <div class="profile-clan">
-        🏰 [${escapeHtml(profile.clan.tag)}] ${escapeHtml(profile.clan.name)}
+        [${escapeHtml(profile.clan.tag)}] ${escapeHtml(profile.clan.name)}
       </div>
     ` : ''}
   `;
@@ -140,7 +141,7 @@ export async function renderPlayer(
     ${profile.is_friend ? `
       <div class="info-row">
         <span class="info-row-label">Друг</span>
-        <span class="info-row-value green">✅ В друзьях</span>
+        <span class="info-row-value green">В друзьях</span>
       </div>
     ` : ''}
   `;
@@ -228,15 +229,3 @@ function formatMoney(value: number): string {
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
-  } 

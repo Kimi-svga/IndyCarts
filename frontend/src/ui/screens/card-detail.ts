@@ -3,6 +3,7 @@
  */
 
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 import { apiFetch } from '@/api/client';
 
 interface CardData {
@@ -28,7 +29,7 @@ export function openCardModal(
       icon: 'lucide:info',
       onClick: () => {
         showToast(
-          `${card.name}\n${card.rarity}\n${card.team ?? '—'} · ${card.year ?? '—'}\n💰 ${card.price.toLocaleString('ru-RU')}\n×${card.count}`,
+          `${card.name}\n${card.rarity}\n${card.team ?? '—'} · ${card.year ?? '—'}\n${card.price.toLocaleString('ru-RU')} монет\n×${card.count}`,
           'info',
         );
       },
@@ -74,7 +75,7 @@ function openGiftModal(card: CardData, onUpdate: () => void): void {
   const modal = new Modal();
 
   modal.show(`
-    <div class="modal-title">🎁 Подарить карту</div>
+    <div class="modal-title">Подарить карту</div>
     <div class="modal-subtitle">${card.name}</div>
     <input
       type="text"
@@ -125,17 +126,4 @@ function openGiftModal(card: CardData, onUpdate: () => void): void {
       showToast(err.message ?? 'Ошибка подарка', 'error');
     }
   });
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
