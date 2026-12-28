@@ -7,9 +7,11 @@ Local reference set for IndyCarts. Downloaded from the upstream `main` branches 
 - `anthropics/skills` at `719bc4d770751e89b8937629f83a2f87bcdef070`
 - `mblode/agent-skills` at `340e829872be0f85363f0e863ba966bcd5be287f`
 - `jakubkrehel/skills` at `2c72762dbc0c87b787ee4ec3e8c9de2579e57c5a`
+- `gwevans/skills` at `0215c2b578d84263fdcf993e3200d635beeb04e6`
 
 ## Skills
 
+- `deslop-ui` — removes AI-slop patterns from UI text, layout, behavior, and consistency. MIT; license included in the skill folder.
 - `frontend-design` — visual direction, typography, layout and restraint. Apache-2.0; license included in the skill folder.
 - `ui-animation` — motion decisions, easing, transitions and motion review. MIT.
 - `tidy` — diff and PR review with file/line evidence. MIT.
