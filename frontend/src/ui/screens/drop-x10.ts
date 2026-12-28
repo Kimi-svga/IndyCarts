@@ -46,6 +46,7 @@ export async function renderDropX10(
       <div class="drop-x10-status">СОБИРАЕМ КОЛОДУ...</div>
     </div>
     <div class="drop-x10-result" hidden></div>
+    <div class="sr-only drop-x10-announcement" role="status" aria-live="polite"></div>
     <button type="button" class="drop-btn drop-x10-btn" disabled>
       <iconify-icon icon="lucide:layers" width="18" height="18"></iconify-icon>
       <span class="drop-x10-btn-label">ЗАГРУЗКА...</span>
@@ -120,12 +121,13 @@ export async function renderDropX10(
 
     stage.hidden = true;
     renderResult(result, data);
+    const announcement = section.querySelector<HTMLElement>('.drop-x10-announcement');
+    if (announcement) announcement.textContent = `Колода собрана: ${data.cards.length} карт`;
     if (animate) await animateCards(result);
     busy = false;
     attempts = data.attempts_left;
     updateButton();
     await onDrop();
-    showResultToast(data);
   };
 
   button.addEventListener('click', () => void run());
@@ -209,16 +211,6 @@ async function animateCards(container: HTMLElement): Promise<void> {
     });
   });
   await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
-}
-
-function showResultToast(data: DropX10Response): void {
-  if (data.cards.some((item) => item.is_cursed)) {
-    showToast('👻 В колоде есть проклятая карта!', 'cursed');
-  } else if (data.cards.some((item) => item.is_iw)) {
-    showToast('⭐ INDY WINNER в колоде!', 'success');
-  } else {
-    showToast(`Колода собрана: ${data.cards.length} карт`, 'success');
-  }
 }
 
 function animationsEnabled(): boolean {

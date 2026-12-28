@@ -1,5 +1,6 @@
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 import { CLAN_BADGES, CLAN_BADGE_LABELS, clanBadgeIcon } from '../components/clan-badge';
 
 interface ClanBonuses {
@@ -240,7 +241,7 @@ function bindClanActions(
     button.addEventListener('click', async () => {
       const action = button.dataset.clanAction;
       if (action === 'create') return openCreateClanModal(onUpdate);
-      if (action === 'garage') return openGarageModal();
+      if (action === 'garage') return openGarageModal(new Modal(), onUpdate);
       if (action === 'cup') return openCupModal();
       if (action === 'members' && my?.clan) return openMembersModal(my.clan.id);
       if (action === 'deposit' && my?.clan) return openDepositModal(onUpdate);
@@ -350,7 +351,7 @@ function openUpgradesModal(clan: ClanInfo, config: ClanConfig, onUpdate: () => P
     <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
   `);
   bindModalClose(modal);
-  modalOverlay().querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((button) => {
+  modal.element.querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
         await apiFetch('/api/clan/upgrades', { method: 'POST', body: JSON.stringify({ upgrade_type: button.dataset.upgrade }) });
@@ -373,7 +374,7 @@ function openBoostsModal(clan: ClanInfo, config: ClanConfig, onUpdate: () => Pro
     <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
   `);
   bindModalClose(modal);
-  modalOverlay().querySelectorAll<HTMLButtonElement>('[data-boost]').forEach((button) => {
+  modal.element.querySelectorAll<HTMLButtonElement>('[data-boost]').forEach((button) => {
     button.addEventListener('click', async () => {
       try {
         await apiFetch('/api/clan/boosts', { method: 'POST', body: JSON.stringify({ boost_type: button.dataset.boost }) });
@@ -419,53 +420,74 @@ function openSettingsModal(clan: ClanInfo, onUpdate: () => Promise<void>): void 
   });
 }
 
-async function openGarageModal(): Promise<void> {
-  const modal = new Modal();
+async function openGarageModal(
+  modal = new Modal(),
+  onUpdate?: () => Promise<void>,
+): Promise<void> {
   modal.show('<div class="modal-title">Загрузка гаража...</div>');
   try {
     const profile = await apiFetch<GarageProfile>('/api/garage');
-    modal.show(`
-      <div class="modal-title">🏎 Мой гараж · сила ${profile.power}</div>
-      <div class="modal-subtitle">В клане прокачка оплачивается из казны, без клана — с личного баланса</div>
-      <div class="clan-config-row"><div><b>${escapeHtml(profile.bolide.name)} · ур. ${profile.bolide.level}</b><div class="clan-muted">Болид · ${profile.bolide.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="bolide" ${profile.bolide.level >= profile.bolide.max_level ? 'disabled' : ''}>${profile.bolide.level >= profile.bolide.max_level ? 'MAX' : `${profile.bolide.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
-      <select id="garage-bolide" class="modal-input">${profile.bolide.available_ids.map((id) => `<option value="${id}" ${id === profile.bolide.id ? 'selected' : ''}>${id.toUpperCase()}</option>`).join('')}</select>
-      <div class="clan-config-row"><div><b>${escapeHtml(profile.pilot.name)} · ур. ${profile.pilot.level}</b><div class="clan-muted">Пилот · ${profile.pilot.team ?? ''} · ${profile.pilot.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="pilot" ${profile.pilot.level >= profile.pilot.max_level ? 'disabled' : ''}>${profile.pilot.level >= profile.pilot.max_level ? 'MAX' : `${profile.pilot.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
-      <select id="garage-pilot" class="modal-input">${profile.pilot.available_ids.map((id) => `<option value="${id}" ${id === profile.pilot.id ? 'selected' : ''}>${id}</option>`).join('')}</select>
-      <button class="clan-btn primary" id="garage-select">Выбрать состав</button>
-      <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
-    `);
-    bindModalClose(modal);
-    modalOverlay().querySelectorAll<HTMLButtonElement>('[data-garage-upgrade]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        try {
-          await apiFetch('/api/garage/upgrade', { method: 'POST', body: JSON.stringify({ part: button.dataset.garageUpgrade }) });
-          modal.close();
-          showToast('✅ Прокачано', 'success');
-          await openGarageModal();
-        } catch (error) {
-          showToast(errorMessage(error), 'error');
-        }
-      });
-    });
-    document.getElementById('garage-select')?.addEventListener('click', async () => {
-      try {
-        await apiFetch('/api/garage/select', {
-          method: 'POST',
-          body: JSON.stringify({
-            bolide_id: (document.getElementById('garage-bolide') as HTMLSelectElement).value,
-            pilot_id: (document.getElementById('garage-pilot') as HTMLSelectElement).value,
-          }),
-        });
-        modal.close();
-        showToast('✅ Состав выбран', 'success');
-      } catch (error) {
-        showToast(errorMessage(error), 'error');
-      }
-    });
+    renderGarageModal(modal, profile, onUpdate);
   } catch (error) {
     modal.show(`<div class="modal-title">Ошибка</div><div class="modal-subtitle">${escapeHtml(errorMessage(error))}</div>`);
     bindModalClose(modal);
   }
+}
+
+function renderGarageModal(
+  modal: Modal,
+  profile: GarageProfile,
+  onUpdate?: () => Promise<void>,
+): void {
+  modal.show(`
+    <div class="modal-title">🏎 Мой гараж · сила ${profile.power}</div>
+    <div class="modal-subtitle">В клане прокачка оплачивается из казны, без клана — с личного баланса</div>
+    <div class="clan-config-row"><div><b>${escapeHtml(profile.bolide.name)} · ур. ${profile.bolide.level}</b><div class="clan-muted">Болид · ${profile.bolide.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="bolide" ${profile.bolide.level >= profile.bolide.max_level ? 'disabled' : ''}>${profile.bolide.level >= profile.bolide.max_level ? 'MAX' : `${profile.bolide.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
+    <label class="clan-muted" for="garage-bolide">Болид</label>
+    <select id="garage-bolide" class="modal-input">${profile.bolide.available_ids.map((id) => `<option value="${id}" ${id === profile.bolide.id ? 'selected' : ''}>${id.toUpperCase()}</option>`).join('')}</select>
+    <div class="clan-config-row"><div><b>${escapeHtml(profile.pilot.name)} · ур. ${profile.pilot.level}</b><div class="clan-muted">Пилот · ${escapeHtml(profile.pilot.team ?? '')} · ${profile.pilot.xp.toLocaleString('ru-RU')} XP</div></div><button class="clan-mini-btn primary" data-garage-upgrade="pilot" ${profile.pilot.level >= profile.pilot.max_level ? 'disabled' : ''}>${profile.pilot.level >= profile.pilot.max_level ? 'MAX' : `${profile.pilot.upgrade_cost.toLocaleString('ru-RU')} 💰`}</button></div>
+    <label class="clan-muted" for="garage-pilot">Пилот</label>
+    <select id="garage-pilot" class="modal-input">${profile.pilot.available_ids.map((id) => `<option value="${id}" ${id === profile.pilot.id ? 'selected' : ''}>${id}</option>`).join('')}</select>
+    <button class="clan-btn primary" id="garage-select">Выбрать состав</button>
+    <div class="modal-actions"><button class="modal-action default" data-modal-close>Закрыть</button></div>
+  `);
+  bindModalClose(modal);
+  modal.element.querySelectorAll<HTMLButtonElement>('[data-garage-upgrade]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const part = button.dataset.garageUpgrade;
+      if (part !== 'bolide' && part !== 'pilot') return;
+      button.disabled = true;
+      try {
+        const updated = await apiFetch<GarageProfile>('/api/garage/upgrade', {
+          method: 'POST',
+          body: JSON.stringify({ part }),
+        });
+        showToast(`${part === 'bolide' ? 'Болид' : 'Пилот'}: уровень ${updated[part].level}`, 'success');
+        renderGarageModal(modal, updated, onUpdate);
+        await onUpdate?.();
+      } catch (error) {
+        button.disabled = false;
+        showToast(errorMessage(error), 'error');
+      }
+    });
+  });
+  modal.element.querySelector('#garage-select')?.addEventListener('click', async () => {
+    const bolide = modal.element.querySelector<HTMLSelectElement>('#garage-bolide');
+    const pilot = modal.element.querySelector<HTMLSelectElement>('#garage-pilot');
+    try {
+      await apiFetch('/api/garage/select', {
+        method: 'POST',
+        body: JSON.stringify({
+          bolide_id: bolide?.value,
+          pilot_id: pilot?.value,
+        }),
+      });
+      modal.close();
+      showToast('✅ Состав выбран', 'success');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    }
+  });
 }
 
 function openCreateClanModal(onUpdate: () => Promise<void>): void {
@@ -511,27 +533,13 @@ function roleLabel(role: string | null): string {
 }
 
 function bindModalClose(modal: Modal): void {
-  modalOverlay().querySelectorAll<HTMLElement>('[data-modal-close]').forEach((button) => {
+  modal.element.querySelectorAll<HTMLElement>('[data-modal-close]').forEach((button) => {
     button.addEventListener('click', () => modal.close());
   });
 }
 
-function modalOverlay(): HTMLElement {
-  const overlays = document.querySelectorAll<HTMLElement>('.modal-overlay.visible');
-  return overlays[overlays.length - 1] as HTMLElement;
-}
-
 function errorMessage(error: unknown): string {
   return (error as { message?: string })?.message ?? 'Ошибка';
-}
-
-function showToast(text: string, type: 'success' | 'error'): void {
-  const element = document.createElement('div');
-  element.className = `toast toast-${type}`;
-  element.textContent = text;
-  document.body.appendChild(element);
-  setTimeout(() => element.classList.add('visible'), 10);
-  setTimeout(() => element.remove(), 3000);
 }
 
 function escapeHtml(text: string): string {

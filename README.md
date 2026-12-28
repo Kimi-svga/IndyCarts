@@ -102,6 +102,8 @@ npm run build
 
 FastAPI serves the built files from `frontend/dist` when they exist.
 
+The mini-app terminal's `system stats` and `system health` commands use live API and database data.
+
 ### Tests
 
 Tests are in `backend/tests/` and can be run with:
@@ -161,7 +163,7 @@ You can also run the workflow manually with an existing tag. Tags with other for
 4. Use `python -m backend` as the start command.
 5. Nothing else is needed on Render: the app uses `RENDER_EXTERNAL_URL` automatically. Set `WEBHOOK_URL` only to override it.
 
-The app registers the Telegram webhook at `/webhook` on startup. The health endpoint is `/health`.
+The app registers the Telegram webhook at `/webhook` on startup. The bot health endpoint is `/health`; the mini-app API health endpoint is `/api/health` and reports API and database status.
 
 ## Contributing
 

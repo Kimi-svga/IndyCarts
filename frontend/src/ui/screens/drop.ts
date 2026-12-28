@@ -3,6 +3,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { showToast } from '@/ui/components/toast';
 import { renderDropX10 } from '@/ui/screens/drop-x10';
 
 interface DropResult {
@@ -62,6 +63,7 @@ export async function renderDrop(
       <iconify-icon icon="lucide:gift" width="80" height="80"></iconify-icon>
     </div>
     <div class="drop-result" id="drop-result"></div>
+    <div class="sr-only" id="drop-announcement" role="status" aria-live="polite"></div>
   `;
   container.appendChild(stage);
 
@@ -202,40 +204,14 @@ export async function renderDrop(
         ${bonusText}
       `;
       resultEl.classList.add('visible');
-    }
-
-    if (isCursed) {
-      showToast('👻 Проклятая карта!', 'cursed');
-    } else {
-      const messages: Record<string, string> = {
-        legendary: '🔥 ЛЕГЕНДАРНАЯ КАРТА!',
-        mythic: '⭐ МИФИЧЕСКАЯ КАРТА!',
-        epic: '🟣 ЭПИЧЕСКАЯ КАРТА!',
-        rare: '🟢 РЕДКАЯ КАРТА!',
-        limited: '🔴 LIMITED!',
-        season: '⭐ SEASON!',
-        basic: '🔵 Обычная карта',
-      };
-      showToast(messages[card.rarity] ?? 'Карта получена', data.is_iw ? 'success' : 'info');
+      const announcement = document.getElementById('drop-announcement');
+      if (announcement) announcement.textContent = `${rarityLabel}: ${card.name}`;
     }
 
     await updateCounter();
   });
 
   updateX10Attempts = await renderDropX10(container, updateCounter);
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info' | 'cursed'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

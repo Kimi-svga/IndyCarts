@@ -16,6 +16,7 @@ import { createApiRepo } from '@/api/repo';
 import { apiFetch } from '@/api/client';
 import { applySettings, loadSettings } from '@/settings/store';
 import { startNotificationPolling } from '@/ui/components/notifications';
+import { ensureToastContainer } from '@/ui/components/toast';
 import { initSnow } from '@/ui/components/snow';
 
 import { Router } from '@/ui/router';
@@ -58,6 +59,7 @@ interface MeData {
   plus_tier: string;
   plus_expires_at: string | null;
   ban_level: string;
+  role: 'owner' | 'admin' | 'moderator' | 'helper' | 'support' | 'player';
   snowflakes: number;
   badges?: string[];
   custom_title?: string | null;
@@ -82,6 +84,7 @@ if (window.Telegram?.WebApp) {
 }
 
 initSnow();
+ensureToastContainer();
 
 let meData: MeData | null = null;
 let currentPlayerUsername: string | null = null;
@@ -280,7 +283,7 @@ export function openPlayerProfile(username: string): void {
       user: {
         telegramId: authResult.telegram_id,
         username: authResult.username,
-        role: 'owner',
+        role: meData?.role ?? 'player',
       },
     });
 

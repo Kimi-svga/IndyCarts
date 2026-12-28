@@ -32,6 +32,8 @@ export function showPush(
   notif: Notification,
   onClick?: () => void,
 ): void {
+  if (document.querySelector('.modal-overlay.visible, .notif-overlay.visible')) return;
+
   const container = ensurePushContainer();
 
   // Ограничение стека

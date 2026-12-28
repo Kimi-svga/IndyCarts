@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 
 interface BattleItem {
   id: number;
@@ -289,19 +290,6 @@ async function openBattleModal(battleId: number, onUpdate: () => void): Promise<
   };
 
   await render();
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

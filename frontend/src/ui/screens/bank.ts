@@ -4,6 +4,7 @@
 
 import { apiFetch } from '@/api/client';
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 
 interface ActiveLoan {
   id: number;
@@ -213,16 +214,3 @@ async function doRepay(amount: number, modal: Modal, onUpdate: () => void): Prom
     showToast(err.message ?? 'Ошибка', 'error');
   }
 }
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
-} 

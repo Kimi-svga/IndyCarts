@@ -3,6 +3,7 @@
  */
 
 import { apiFetch } from '@/api/client';
+import { showToast } from '@/ui/components/toast';
 
 interface MarketCard {
   id: number;
@@ -118,19 +119,6 @@ export async function renderMarket(container: HTMLElement): Promise<void> {
   };
 
   await render();
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
 
 function escapeHtml(text: string): string {

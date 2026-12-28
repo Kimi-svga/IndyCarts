@@ -12,7 +12,7 @@ import type {
 import { apiFetch } from './client';
 
 /** Выполнить команду на сервере. */
-async function runCommand(
+export async function runAdminCommand(
   command: string,
   args: string[],
   flags: Record<string, string | true>,
@@ -32,7 +32,7 @@ async function runCommand(
 const usersApi: UserRepository = {
   async find(username: string): Promise<User | null> {
     try {
-      const data = (await runCommand('user.info', [username], {})) as User;
+      const data = (await runAdminCommand('user.info', [username], {})) as User;
       return data ?? null;
     } catch {
       return null;
@@ -41,7 +41,7 @@ const usersApi: UserRepository = {
 
   async search(query: string): Promise<User[]> {
     try {
-      return (await runCommand('user.search', [], { query })) as User[];
+      return (await runAdminCommand('user.search', [], { query })) as User[];
     } catch {
       return [];
     }
@@ -53,22 +53,22 @@ const usersApi: UserRepository = {
       if (filter?.plus) flags.plus = true;
       if (filter?.limit) flags.limit = String(filter.limit);
 
-      return (await runCommand('user.list', [], flags)) as User[];
+      return (await runAdminCommand('user.list', [], flags)) as User[];
     } catch {
       return [];
     }
   },
 
   async ban(userId: number, duration: string, reason: string): Promise<void> {
-    await runCommand('user.ban', [String(userId)], { duration, reason });
+    await runAdminCommand('user.ban', [String(userId)], { duration, reason });
   },
 
   async unban(userId: number): Promise<void> {
-    await runCommand('user.unban', [String(userId)], {});
+    await runAdminCommand('user.unban', [String(userId)], {});
   },
 
   async setBalance(userId: number, amount: number): Promise<void> {
-    await runCommand('user.set-balance', [String(userId)], {
+    await runAdminCommand('user.set-balance', [String(userId)], {
       amount: String(amount),
     });
   },
@@ -85,7 +85,7 @@ const cardsApi: CardRepository = {
       if (filter?.rarity) flags.rarity = filter.rarity;
       if (filter?.limit) flags.limit = String(filter.limit);
 
-      return (await runCommand('card.list', [], flags)) as Card[];
+      return (await runAdminCommand('card.list', [], flags)) as Card[];
     } catch {
       return [];
     }
@@ -93,18 +93,18 @@ const cardsApi: CardRepository = {
 
   async find(id: number): Promise<Card | null> {
     try {
-      return (await runCommand('card.info', [], { id: String(id) })) as Card;
+      return (await runAdminCommand('card.info', [], { id: String(id) })) as Card;
     } catch {
       return null;
     }
   },
 
   async give(userId: number, cardId: number): Promise<void> {
-    await runCommand('card.give', [String(userId)], { id: String(cardId) });
+    await runAdminCommand('card.give', [String(userId)], { id: String(cardId) });
   },
 
   async setPrice(cardId: number, price: number): Promise<void> {
-    await runCommand('card.set-price', [], {
+    await runAdminCommand('card.set-price', [], {
       id: String(cardId),
       price: String(price),
     });

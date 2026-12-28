@@ -3,6 +3,7 @@
  */
 
 import { Modal } from '../components/modal';
+import { showToast } from '../components/toast';
 import { apiFetch } from '@/api/client';
 
 interface CardData {
@@ -125,17 +126,4 @@ function openGiftModal(card: CardData, onUpdate: () => void): void {
       showToast(err.message ?? 'Ошибка подарка', 'error');
     }
   });
-}
-
-function showToast(text: string, type: 'success' | 'error' | 'info'): void {
-  const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.textContent = text;
-  document.body.appendChild(el);
-
-  setTimeout(() => el.classList.add('visible'), 10);
-  setTimeout(() => {
-    el.classList.remove('visible');
-    setTimeout(() => el.remove(), 300);
-  }, 3000);
 }
