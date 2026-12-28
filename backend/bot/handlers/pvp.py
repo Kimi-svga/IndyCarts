@@ -17,7 +17,7 @@ from backend.core.constants import RARITY_EMOJI, RARITY_NAMES
 from backend.core.logger import setup_logger
 from backend.db.models import Card, PvpBattle, PvpSeason, PvpStake, User, UserCard
 from backend.db.session import AsyncSessionLocal
-from backend.services.clan import get_clan_bonuses, get_user_clan
+from backend.services.clan import award_clan_score, get_clan_bonuses, get_user_clan
 from backend.services.pvp import (
     calculate_elo, calculate_pvp_money_prize, get_rank_title,
 )
@@ -68,7 +68,7 @@ async def cb_pvp(query: CallbackQuery) -> None:
         clan, _ = await get_user_clan(session, user.id)
         clan_line = ""
         if clan is not None:
-            bonuses = get_clan_bonuses(clan.level)
+            bonuses = get_clan_bonuses(clan.level, clan)
             pvp_bonus = bonuses.auction_discount / 10
             if pvp_bonus > 0:
                 clan_line = f"\n🏰 <b>Клан-бонус PvP:</b> +{pvp_bonus * 100:.0f}%"
@@ -511,13 +511,13 @@ async def _run_battle_async(battle_id: int, bot) -> None:
         loser_clan, _ = await get_user_clan(session, loser.id)
 
         if winner_clan is not None:
-            wb = get_clan_bonuses(winner_clan.level)
+            wb = get_clan_bonuses(winner_clan.level, winner_clan)
             pvp_bonus = wb.auction_discount / 10
             if pvp_bonus > 0:
                 winner_delta = int(winner_delta * (1 + pvp_bonus))
 
         if loser_clan is not None:
-            lb = get_clan_bonuses(loser_clan.level)
+            lb = get_clan_bonuses(loser_clan.level, loser_clan)
             pvp_shield = lb.auction_discount / 10
             if pvp_shield > 0:
                 loser_delta = int(loser_delta / (1 + pvp_shield))
@@ -612,6 +612,7 @@ async def _run_battle_async(battle_id: int, bot) -> None:
         opponent_tg = opponent.telegram_id
 
         await session.commit()
+        await award_clan_score(session, winner.id, "pvp", 1)
 
     result_text = (
         f"⚔️ <b>Дуэль завершена!</b>\n\n"

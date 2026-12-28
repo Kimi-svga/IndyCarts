@@ -381,7 +381,67 @@ CLAN_SPONSORS = {
     3: {"name": "Bank to IndyCarts", "bonus": "auction",  "value": 1.0},
     4: {"name": "Мировой гран-при",   "bonus": "attempts", "value": 1},
     5: {"name": "Легенда трека",      "bonus": "all",      "value": 0.05},
-} 
+}
+
+CLAN_CUP_SEASON_DAYS = 30
+
+CLAN_UPGRADES = {
+    "garage": {
+        "name": "Гараж",
+        "description": "+2 участника за уровень",
+        "max_level": 5,
+        "base_cost": 5_000,
+    },
+    "aerodynamics": {
+        "name": "Аэродинамика",
+        "description": "+2% к дроп-бонусу за уровень",
+        "max_level": 5,
+        "base_cost": 7_500,
+    },
+    "engine": {
+        "name": "Двигатель",
+        "description": "+2% к монетному бонусу за уровень",
+        "max_level": 5,
+        "base_cost": 7_500,
+    },
+}
+
+CLAN_BOOSTS = {
+    "drop": {
+        "name": "Удача дропа",
+        "description": "+10% к дроп-бонусу",
+        "cost": 10_000,
+        "duration_days": 7,
+        "value": 0.10,
+    },
+    "money": {
+        "name": "Финансовый буст",
+        "description": "+10% к монетному бонусу",
+        "cost": 10_000,
+        "duration_days": 7,
+        "value": 0.10,
+    },
+    "attempts": {
+        "name": "Дополнительные попытки",
+        "description": "+1 попытка в ежедневную награду",
+        "cost": 15_000,
+        "duration_days": 7,
+        "value": 1,
+    },
+    "auction": {
+        "name": "Аукционный буст",
+        "description": "+1% скидки на аукционе",
+        "cost": 12_000,
+        "duration_days": 7,
+        "value": 1.0,
+    },
+}
+
+BOLIDE_MAX_LEVEL = 10
+PILOT_MAX_LEVEL = 10
+BOLIDE_BASE_UPGRADE_COST = 2_500
+PILOT_BASE_UPGRADE_COST = 3_000
+BOLIDE_IDS = ("nova", "vector")
 
 
 # ─────────────────────────────────────────────

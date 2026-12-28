@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import settings
 from backend.core.constants import (
-    CLAN_BADGES, CLAN_DAILY_TASKS, CLAN_LEVELS, CLAN_MAX_LEVEL, CLAN_MIN_LEVEL,
-    CLAN_ROLE_LEVELS, CLAN_SPONSORS, DEFAULT_CLAN_BADGE,
+    CLAN_BADGES, CLAN_BOOSTS, CLAN_FREE_CREATION_LIMIT, CLAN_LEVELS,
+    CLAN_MAX_LEVEL, CLAN_MIN_LEVEL, CLAN_ROLE_LEVELS, CLAN_SPONSORS,
+    DEFAULT_CLAN_BADGE,
 )
 from backend.core.logger import setup_logger
 from backend.db.models import (
@@ -80,11 +81,11 @@ def get_xp_for_next_level(level: int) -> int:
     return CLAN_LEVELS[level + 1]["xp_required"]
 
 
-def get_clan_bonuses(level: int) -> ClanBonuses:
-    """Возвращает бонусы для уровня клана."""
+def get_clan_bonuses(level: int, clan: Clan | None = None) -> ClanBonuses:
+    """Возвращает бонусы уровня, улучшений и активного буста клана."""
     lvl = max(CLAN_MIN_LEVEL, min(level, CLAN_MAX_LEVEL))
     cfg = CLAN_LEVELS[lvl]
-    return ClanBonuses(
+    bonuses = ClanBonuses(
         drop_bonus=cfg["drop_bonus"],
         money_bonus=cfg["money_bonus"],
         auction_discount=cfg["auction_discount"],
@@ -92,6 +93,26 @@ def get_clan_bonuses(level: int) -> ClanBonuses:
         max_members=cfg["max_members"],
         level=lvl,
     )
+    if clan is None:
+        return bonuses
+
+    bonuses.max_members += 2 * (getattr(clan, "garage_level", 0) or 0)
+    bonuses.drop_bonus += 0.02 * (getattr(clan, "aerodynamics_level", 0) or 0)
+    bonuses.money_bonus += 0.02 * (getattr(clan, "engine_level", 0) or 0)
+
+    boost_type = getattr(clan, "boost_type", None)
+    boost_ends_at = getattr(clan, "boost_ends_at", None)
+    boost = CLAN_BOOSTS.get(boost_type) if boost_type else None
+    if boost and boost_ends_at and boost_ends_at > datetime.utcnow():
+        if boost_type == "attempts":
+            bonuses.extra_attempts += int(boost["value"])
+        elif boost_type == "auction":
+            bonuses.auction_discount += boost["value"]
+        elif boost_type == "drop":
+            bonuses.drop_bonus += boost["value"]
+        elif boost_type == "money":
+            bonuses.money_bonus += boost["value"]
+    return bonuses
 
 
 def get_clan_role_level(role: str) -> int:
@@ -110,7 +131,7 @@ async def get_clan_creation_price(session: AsyncSession) -> int:
         select(func.count(Clan.id))
     )).scalar() or 0
     
-    if clans_count < settings.CLAN_FREE_CREATION_LIMIT:
+    if clans_count < CLAN_FREE_CREATION_LIMIT:
         return 0
     return settings.CLAN_CREATE_PRICE
 
@@ -250,7 +271,7 @@ async def join_clan(
     if not clan.is_open:
         return ClanResult(ok=False, reason="Клан закрыт. Нужно приглашение.")
 
-    max_members = get_clan_bonuses(clan.level).max_members
+    max_members = get_clan_bonuses(clan.level, clan).max_members
     count = (await session.execute(
         select(func.count(ClanMember.id)).where(ClanMember.clan_id == clan.id)
     )).scalar() or 0
@@ -362,13 +383,15 @@ async def deposit(
         return ClanResult(ok=False, reason="Клан не найден")
 
     user.balance -= amount
-    clan.treasury += amount
-    clan.xp += amount
-    member.contribution += amount
+    clan.treasury = (clan.treasury or 0) + amount
+    clan.xp = (clan.xp or 0) + amount
+    member.contribution = (member.contribution or 0) + amount
 
     new_level = get_level_for_xp(clan.xp)
     leveled_up = False
+    level_up_rewards = []
     if new_level > clan.level and new_level <= CLAN_MAX_LEVEL:
+        previous_level = clan.level
         clan.level = new_level
         leveled_up = True
         session.add(ClanLog(
@@ -380,6 +403,10 @@ async def deposit(
         ))
         # Обновляем спонсора при повышении уровня
         await update_sponsor(session, clan)
+        from backend.services.clan_update import grant_clan_level_up_rewards
+        level_up_rewards = await grant_clan_level_up_rewards(
+            session, clan, previous_level, new_level,
+        )
         logger.info(f"🎉 Клан #{clan.id} → уровень {new_level}")
 
     session.add(ClanLog(
@@ -400,6 +427,7 @@ async def deposit(
             "new_level": clan.level if leveled_up else None,
             "treasury": clan.treasury,
             "xp": clan.xp,
+            "level_up_rewards": level_up_rewards,
         },
     )
 
@@ -751,7 +779,7 @@ async def accept_invite(
     if clan is None or not clan.is_active:
         return ClanResult(ok=False, reason="Клан недоступен")
 
-    max_members = get_clan_bonuses(clan.level).max_members
+    max_members = get_clan_bonuses(clan.level, clan).max_members
     count = (await session.execute(
         select(func.count(ClanMember.id)).where(ClanMember.clan_id == clan.id)
     )).scalar() or 0
@@ -874,40 +902,9 @@ async def award_clan_score(
     action: str,
     amount: int = 1,
 ) -> int:
-    """
-    Начисляет очки в клан за действие.
-    action: "drop" | "pvp" | "trade" | "deposit"
-    Возвращает, сколько очков начислено.
-    """
-    clan, member = await get_user_clan(session, user_id)
-    if clan is None or member is None:
-        return 0
-
-    task = CLAN_DAILY_TASKS.get(action)
-    if task is None:
-        return 0
-
-    today = datetime.utcnow().date()
-    if member.last_daily_reset is None or member.last_daily_reset.date() < today:
-        member.daily_score = 0
-        member.last_daily_reset = datetime.utcnow()
-
-    if action == "deposit":
-        pts = int((amount / task["limit"]) * task["score"])
-    else:
-        pts = int((amount / task["limit"]) * task["score"])
-
-    max_daily = sum(t["score"] for t in CLAN_DAILY_TASKS.values())
-    if member.daily_score + pts > max_daily:
-        pts = max(0, max_daily - member.daily_score)
-
-    if pts <= 0:
-        return 0
-
-    member.daily_score += pts
-    clan.weekly_score += pts
-    await session.commit()
-    return pts
+    """Начисляет прогресс суточной нормы участника."""
+    from backend.services.clan_update import award_daily_task
+    return await award_daily_task(session, user_id, action, amount)
 
 
 async def update_sponsor(session: AsyncSession, clan: Clan) -> None:
@@ -915,4 +912,4 @@ async def update_sponsor(session: AsyncSession, clan: Clan) -> None:
     new_sp = CLAN_SPONSORS.get(min(clan.level, 5), CLAN_SPONSORS[1])
     if clan.sponsor_name != new_sp["name"]:
         clan.sponsor_name = new_sp["name"]
-        await session.commit()
+        await session.flush()

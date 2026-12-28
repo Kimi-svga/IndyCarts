@@ -27,7 +27,7 @@ async def _attempts_for(session, user: User) -> int:
 
     clan, _ = await get_user_clan(session, user.id)
     if clan is not None:
-        base += get_clan_bonuses(clan.level).extra_attempts
+        base += get_clan_bonuses(clan.level, clan).extra_attempts
 
     return base
 

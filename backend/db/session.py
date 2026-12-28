@@ -30,6 +30,7 @@ async def init_db() -> None:
         from backend.db.models import Base
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_ensure_clan_badge_column)
+        await conn.run_sync(_ensure_clan_update_columns)
 
 
 def _ensure_clan_badge_column(sync_conn: Connection) -> None:
@@ -41,6 +42,25 @@ def _ensure_clan_badge_column(sync_conn: Connection) -> None:
         sync_conn.execute(text(
             "ALTER TABLE clans ADD COLUMN badge VARCHAR(32) NOT NULL DEFAULT 'shield'"
         ))
+
+
+def _ensure_clan_update_columns(sync_conn: Connection) -> None:
+    inspector = inspect(sync_conn)
+    if "clans" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("clans")}
+    additions = {
+        "garage_level": "INTEGER NOT NULL DEFAULT 0",
+        "aerodynamics_level": "INTEGER NOT NULL DEFAULT 0",
+        "engine_level": "INTEGER NOT NULL DEFAULT 0",
+        "boost_type": "VARCHAR(16)",
+        "boost_ends_at": "TIMESTAMP",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            sync_conn.execute(text(
+                f"ALTER TABLE clans ADD COLUMN {name} {definition}"
+            ))
 
 
 async def close_db() -> None:

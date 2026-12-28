@@ -308,6 +308,7 @@ async def set_ready(
     user: User = Depends(get_current_user),
 ):
     from backend.db.models import PvpBattle, PvpStake
+    from backend.services.clan import award_clan_score
 
     async with AsyncSessionLocal() as session:
         battle = await session.get(PvpBattle, payload.battle_id)
@@ -338,6 +339,7 @@ async def set_ready(
 
         if both_ready:
             await _run_battle(session, battle)
+            await award_clan_score(session, battle.winner_id, "pvp", 1)
 
         await session.commit()
 

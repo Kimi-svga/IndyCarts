@@ -30,7 +30,7 @@ from backend.indycarts.tasks import (
     ban_expire_task,
     tickets_auto_close_task,
     clan_invites_expire_task,
-    clan_weekly_reset_task,
+    clan_cup_season_task,
     daily_reward_notification_task,
     inactivity_notification_task,
     plus_daily_case_notification_task,
@@ -64,7 +64,7 @@ async def lifespan(app: FastAPI):
     registry.spawn(tickets_auto_close_task(), name="tickets_auto_close")
     registry.spawn(clan_invites_expire_task(), name="clan_invites_expire")
     registry.spawn(cursed_cards_task(), name="cursed_cards") # 👈 ДОБАВИЛИ
-    registry.spawn(clan_weekly_reset_task(), name="clan_weekly_reset")
+    registry.spawn(clan_cup_season_task(), name="clan_cup_season")
     registry.spawn(daily_reward_notification_task(), name="daily_reward_notification")
     registry.spawn(plus_daily_case_notification_task(), name="plus_daily_case_notification")
     registry.spawn(inactivity_notification_task(), name="inactivity_notification")

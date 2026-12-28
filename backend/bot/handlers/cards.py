@@ -903,7 +903,7 @@ async def cb_drop(query: CallbackQuery) -> None:
             return
 
         clan, _ = await get_user_clan(session, user.id)
-        bonuses = get_clan_bonuses(clan.level) if clan else None
+        bonuses = get_clan_bonuses(clan.level, clan) if clan else None
 
         drop_bonus = bonuses.drop_bonus if bonuses else 0.0
         
@@ -1008,7 +1008,7 @@ async def cb_drop_10(query: CallbackQuery) -> None:
             )
 
         clan, _ = await get_user_clan(session, user.id)
-        bonuses = get_clan_bonuses(clan.level) if clan else None
+        bonuses = get_clan_bonuses(clan.level, clan) if clan else None
         drop_bonus = bonuses.drop_bonus if bonuses else 0.0
 
         results = []
