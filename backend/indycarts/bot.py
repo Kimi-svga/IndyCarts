@@ -2,7 +2,6 @@
 
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from backend.bot.handlers import (
     admin, admin_badges, admin_bans, admin_broadcast, admin_cards, admin_titles, admin_tools,
     admin_events, alt, auction, bank, cards, clan, craft, daily, dice, friends, group, help, market, menu, plus,
@@ -10,6 +9,7 @@ from backend.bot.handlers import (
     support, support_panel, trade, admin_winter, premium, admin_gems,
 )
 from backend.bot.middlewares.ban import BanMiddleware
+from backend.bot.middlewares.callback import CallbackAnswerMiddleware
 from backend.bot.middlewares.last_seen import LastSeenMiddleware
 from backend.bot.middlewares.logger import LoggingMiddleware
 from backend.bot.middlewares.user import UserMiddleware
@@ -27,11 +27,11 @@ dp.message.middleware(UserMiddleware())
 dp.message.middleware(LastSeenMiddleware())
 dp.message.middleware(BanMiddleware())
 
+dp.callback_query.middleware(CallbackAnswerMiddleware())
 dp.callback_query.middleware(LoggingMiddleware())
 dp.callback_query.middleware(UserMiddleware())
 dp.callback_query.middleware(LastSeenMiddleware())
 dp.callback_query.middleware(BanMiddleware())
-dp.callback_query.middleware(CallbackAnswerMiddleware())
 
 # ─── РОУТЕРЫ ───
 for r in (

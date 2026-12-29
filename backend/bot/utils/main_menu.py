@@ -60,8 +60,7 @@ async def build_main_menu_text(
         .scalar_subquery()
     )
 
-    # Основной запрос: всё сразу
-    result = (await session.execute(
+    rows = (await session.execute(
         select(
             cards_count_subq.label("cards_count"),
             collection_value_subq.label("collection_value"),
@@ -69,16 +68,22 @@ async def build_main_menu_text(
             clan_tag_subq.label("clan_tag"),
             clan_level_subq.label("clan_level"),
             clan_role_subq.label("clan_role"),
+            Badge.icon.label("badge_icon"),
         )
-    )).one()
+        .select_from(User)
+        .where(User.id == user.id)
+        .outerjoin(UserBadge, UserBadge.user_id == User.id)
+        .outerjoin(Badge, Badge.id == UserBadge.badge_id)
+    )).all()
+    result = rows[0] if rows else None
 
-    cards_count = result.cards_count or 0
-    collection_value = int(result.collection_value or 0)
-    friends_count = result.friends_count or 0
+    cards_count = result.cards_count if result and result.cards_count else 0
+    collection_value = int(result.collection_value or 0) if result else 0
+    friends_count = result.friends_count if result and result.friends_count else 0
 
     # Клан
     clan_line = ""
-    if result.clan_tag:
+    if result and result.clan_tag:
         emoji = CLAN_ROLE_EMOJI.get(result.clan_role, "👤")
         clan_line = f"\n🏰 [{result.clan_tag}] · {emoji} ур.{result.clan_level}"
 
@@ -88,16 +93,10 @@ async def build_main_menu_text(
         if user.last_daily_at.date() == date.today():
             daily_status = "получена"
 
-    # Бейджи (отдельный запрос, но их мало; можно закешировать в user.badges_cache)
-    badges = (await session.execute(
-        select(Badge)
-        .join(UserBadge, UserBadge.badge_id == Badge.id)
-        .where(UserBadge.user_id == user.id)
-    )).scalars().all()
-    
     badges_text = ""
-    if badges:
-        badges_text = " " + "".join(b.icon for b in badges)
+    badge_icons = [row.badge_icon for row in rows if row.badge_icon]
+    if badge_icons:
+        badges_text = " " + "".join(badge_icons)
 
     # Текстовый титул
     title_line = ""

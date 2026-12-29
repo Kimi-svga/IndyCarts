@@ -50,13 +50,11 @@ class BanMiddleware(BaseMiddleware):
                 text += "<b>Навсегда</b>"
 
             if isinstance(event, CallbackQuery):
-                try:
-                    await event.answer(
-                        text.replace("<b>", "").replace("</b>", ""),
-                        show_alert=True,
-                    )
-                except Exception:
-                    pass
+                await safe_answer(
+                    event,
+                    text.replace("<b>", "").replace("</b>", ""),
+                    show_alert=True,
+                )
             elif isinstance(event, Message):
                 try:
                     await event.answer(text, parse_mode="HTML")

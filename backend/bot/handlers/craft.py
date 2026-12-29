@@ -90,7 +90,7 @@ async def cb_craft_do(query: CallbackQuery) -> None:
         result = await craft_card(session, user.id, recipe_id)
         
     if not result.ok:
-        await query.answer(result.reason, show_alert=True)
+        await safe_answer(query, result.reason, show_alert=True)
         return
         
     await safe_render(

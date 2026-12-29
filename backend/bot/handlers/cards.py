@@ -292,14 +292,14 @@ async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
     async with AsyncSessionLocal() as session:
         uc = await session.get(UserCard, uc_id)
         if not uc:
-            return await query.answer("❌ Карта не найдена", show_alert=True)
+            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
         
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
         
         if not user or uc.user_id != user.id:
-            return await query.answer("❌ Это не твоя карта", show_alert=True)
+            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
         
         card = await session.get(Card, uc.card_id)
         card_name = card.name if card else "Карта"
@@ -318,7 +318,7 @@ async def cb_storage_add(query: CallbackQuery, state: FSMContext) -> None:
             uc.in_storage = True
             uc.is_craft = False
             await session.commit()
-        return await query.answer(f"✅ Карта «{card_name}» перемещена в хранилище!", show_alert=True)
+        return await safe_answer(query, f"✅ Карта «{card_name}» перемещена в хранилище!", show_alert=True)
     
     await state.update_data(storage_uc_id=uc_id, storage_card_name=card_name, storage_max=count)
     await state.set_state(StorageState.waiting_count)
@@ -387,14 +387,14 @@ async def cb_storage_return(query: CallbackQuery) -> None:
     async with AsyncSessionLocal() as session:
         uc = await session.get(UserCard, uc_id)
         if not uc:
-            return await query.answer("❌ Карта не найдена", show_alert=True)
+            return await safe_answer(query, "❌ Карта не найдена", show_alert=True)
         
         user = (await session.execute(
             select(User).where(User.telegram_id == query.from_user.id)
         )).scalar_one_or_none()
         
         if not user or uc.user_id != user.id:
-            return await query.answer("❌ Это не твоя карта", show_alert=True)
+            return await safe_answer(query, "❌ Это не твоя карта", show_alert=True)
         
         card = await session.get(Card, uc.card_id)
         card_name = card.name if card else "Карта"
@@ -403,7 +403,7 @@ async def cb_storage_return(query: CallbackQuery) -> None:
         uc.is_craft = True
         await session.commit()
     
-    await query.answer(f"✅ Карта «{card_name}» возвращена в коллекцию!", show_alert=True)
+    await safe_answer(query, f"✅ Карта «{card_name}» возвращена в коллекцию!", show_alert=True)
 
 
 @router.callback_query(CardsMenu.filter(F.action == "storage"))
