@@ -1,7 +1,7 @@
 """Клавиатуры для кланов (все меню в одном файле)."""
 
 from aiogram.filters.callback_data import CallbackData
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from backend.bot.keyboards.main import MainMenu
 
@@ -15,9 +15,11 @@ class ClanMenu(CallbackData, prefix="clan"):
     value: str = ""
 
 
-def get_no_clan_menu() -> InlineKeyboardMarkup:
+def get_no_clan_menu(has_incoming_invites: bool = False) -> InlineKeyboardMarkup:
     """Меню, если игрок не в клане."""
     b = InlineKeyboardBuilder()
+    if has_incoming_invites:
+        b.button(text="📨 Приглашения", callback_data=ClanMenu(action="invites").pack())
     b.button(text="➕ Создать команду", callback_data=ClanMenu(action="create_start").pack())
     b.button(text="🔍 Найти клан", callback_data=ClanMenu(action="search").pack())
     b.button(text="📋 Каталог кланов", callback_data=ClanMenu(action="list").pack())
@@ -43,6 +45,9 @@ def get_clan_menu(role: str = "member", has_incoming_invites: bool = False) -> I
     
     if role in ("leader", "officer"):
         b.button(text="⚙️ Управление", callback_data=ClanMenu(action="manage").pack())
+
+    if has_incoming_invites:
+        b.button(text="📨 Уведомления", callback_data=ClanMenu(action="invites").pack())
         
     b.button(text="🚪 Покинуть клан", callback_data=ClanMenu(action="leave").pack())
     b.button(text="🔙 В главное меню", callback_data=MainMenu(action="back"))
@@ -119,3 +124,26 @@ def get_kick_confirm(user_id: int) -> InlineKeyboardMarkup:
     b.button(text="🔙 Отмена", callback_data=ClanMenu(action="manage").pack())
     b.adjust(2)
     return b.as_markup()
+
+
+def get_invites_menu(invite_ids: list[int]) -> InlineKeyboardMarkup:
+    keyboard = [
+        [
+            InlineKeyboardButton(
+                text=f"✅ Принять #{invite_id}",
+                callback_data=ClanMenu(action="accept_invite", invite_id=invite_id).pack(),
+            ),
+            InlineKeyboardButton(
+                text=f"❌ Отклонить #{invite_id}",
+                callback_data=ClanMenu(action="decline_invite", invite_id=invite_id).pack(),
+            ),
+        ]
+        for invite_id in invite_ids
+    ]
+    keyboard.append([
+        InlineKeyboardButton(
+            text="🔙 Назад",
+            callback_data=ClanMenu(action="menu").pack(),
+        )
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)

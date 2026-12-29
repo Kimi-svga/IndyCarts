@@ -835,6 +835,23 @@ async def decline_invite(
     return ClanResult(ok=True, clan_id=invite.clan_id)
 
 
+async def has_pending_invites(
+    session: AsyncSession,
+    user_id: int,
+) -> bool:
+    """Проверяет наличие активного приглашения без загрузки списка."""
+    result = await session.execute(
+        select(ClanInvite.id)
+        .where(
+            ClanInvite.to_user_id == user_id,
+            ClanInvite.status == "pending",
+            ClanInvite.expires_at > datetime.utcnow(),
+        )
+        .limit(1)
+    )
+    return result.first() is not None
+
+
 async def get_pending_invites(
     session: AsyncSession,
     user_id: int,

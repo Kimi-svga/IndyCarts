@@ -3,11 +3,17 @@
 import asyncio
 from datetime import datetime, time, timedelta
 
+from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.bot_instance import bot
+from backend.bot.keyboards.notifications import (
+    get_daily_reward_notification_keyboard,
+    get_inactivity_notification_keyboard,
+    get_plus_case_notification_keyboard,
+)
 from backend.core.logger import setup_logger
 from backend.db.models import CronNotificationLog, DailyReward, User
 from backend.db.session import AsyncSessionLocal
@@ -18,16 +24,19 @@ NOTIFICATION_CHECK_SECONDS = 3600
 INACTIVITY_DAYS = 3
 
 DAILY_REWARD_MESSAGE = (
-    "📅 <b>Ежедневка уже доступна!</b>\n\n"
-    "Забери награду в главном меню Indy Carts."
+    "📅 <b>Ежедневная награда ждёт!</b>\n\n"
+    "Не пропусти монеты, попытки и снежинки за сегодня.\n"
+    "Забери бонус одной кнопкой ниже 👇"
 )
 PLUS_DAILY_CASE_MESSAGE = (
-    "🎁 <b>Ежедневный кейс Indy+ доступен!</b>\n\n"
-    "Открой кейс в разделе Indy+."
+    "💎 <b>Indy+ кейс уже доступен!</b>\n\n"
+    "Сегодня тебе доступна ежедневная карта rare и выше.\n"
+    "Открой кейс кнопкой ниже 👇"
 )
 INACTIVITY_MESSAGE = (
-    "🥺 <b>Мы скучаем!</b>\n\n"
-    "Твоя ежедневная карта уже готова. Заходи в Indy Carts!"
+    "🥺 <b>Мы скучаем по тебе!</b>\n\n"
+    "Твоя ежедневная награда уже готова.\n"
+    "Возвращайся в Indy Carts за бонусами 👇"
 )
 
 
@@ -38,6 +47,7 @@ async def _send_notification(
     kind: str,
     dedupe_key: str,
     text: str,
+    reply_markup: InlineKeyboardMarkup | None = None,
 ) -> bool:
     existing = (await session.execute(
         select(CronNotificationLog.id).where(
@@ -62,7 +72,12 @@ async def _send_notification(
         return False
 
     try:
-        await bot.send_message(telegram_id, text, parse_mode="HTML")
+        await bot.send_message(
+            telegram_id,
+            text,
+            parse_mode="HTML",
+            reply_markup=reply_markup,
+        )
     except Exception as e:
         logger.warning(f"Cron notification {kind} to {telegram_id} failed: {e}")
         await session.delete(log)
@@ -102,6 +117,7 @@ async def send_daily_reward_notifications(now: datetime | None = None) -> int:
                 "daily_reward",
                 today.isoformat(),
                 DAILY_REWARD_MESSAGE,
+                get_daily_reward_notification_keyboard(),
             ):
                 sent += 1
         return sent
@@ -134,6 +150,7 @@ async def send_plus_daily_case_notifications(now: datetime | None = None) -> int
                 "plus_daily_case",
                 current.date().isoformat(),
                 PLUS_DAILY_CASE_MESSAGE,
+                get_plus_case_notification_keyboard(),
             ):
                 sent += 1
         return sent
@@ -163,6 +180,7 @@ async def send_inactivity_notifications(now: datetime | None = None) -> int:
                 "inactivity",
                 last_seen_at.isoformat(),
                 INACTIVITY_MESSAGE,
+                get_inactivity_notification_keyboard(),
             ):
                 sent += 1
         return sent

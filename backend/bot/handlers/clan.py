@@ -1,5 +1,7 @@
 """Кланы: Кубок, Норма, Спонсоры, Управление, Вклады (исправленный)."""
 
+from html import escape
+
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -10,7 +12,7 @@ from sqlalchemy import select
 from backend.bot.keyboards.clan import (
     ClanMenu, get_clan_menu, get_create_cancel, get_create_confirm,
     get_cup_menu, get_no_clan_menu, get_manage_menu, get_search_cancel,
-    get_leave_confirm, get_disband_confirm, get_kick_confirm
+    get_leave_confirm, get_disband_confirm, get_kick_confirm, get_invites_menu
 )
 from backend.bot.keyboards.main import MainMenu
 from backend.bot.utils.stable import safe_answer, safe_render
@@ -24,7 +26,7 @@ from backend.db.session import AsyncSessionLocal
 from backend.services.clan import (
     accept_invite, award_clan_score, create_clan, create_invite, decline_invite,
     deposit, get_clan_member_count, get_clan_members, get_pending_invites,
-    get_user_clan, join_clan, kick_member, leave_clan, search_clans,
+    get_user_clan, has_pending_invites, join_clan, kick_member, leave_clan, search_clans,
 )
 from backend.services.clan_update import (
     buy_clan_boost, claim_daily_norm, get_cup_info, get_daily_norm,
@@ -63,14 +65,18 @@ async def cb_clans(query: CallbackQuery, state: FSMContext) -> None:
         if not clan:
             pending = await get_pending_invites(session, user.id)
             invites_line = f"\n\n📨 <b>Приглашений: {len(pending)}</b>" if pending else ""
-            
+
             text = (
                 "🏎 <b>Кубок Конструкторов</b>\n\n"
                 "Создай свою гоночную команду!\n"
                 "Качай суточную норму, получай очки, привлекай спонсоров.\n\n"
                 f"💰 Создание: <b>Бесплатно</b>{invites_line}"
             )
-            await safe_render(query, text, get_no_clan_menu())
+            await safe_render(
+                query,
+                text,
+                get_no_clan_menu(has_incoming_invites=bool(pending)),
+            )
             return
 
         count = await get_clan_member_count(session, clan.id)
@@ -88,13 +94,93 @@ async def cb_clans(query: CallbackQuery, state: FSMContext) -> None:
             f"🤝 Спонсор: <b>{clan.sponsor_name}</b>\n\n"
             f"👤 Твоя роль: {CLAN_ROLE_EMOJI.get(member.role, '👤')} {CLAN_ROLE_NAMES.get(member.role, member.role)}"
         )
-        await safe_render(query, text, get_clan_menu(member.role))
+        has_incoming_invites = await has_pending_invites(session, user.id)
+        if has_incoming_invites:
+            text += "\n\n📨 <b>Есть приглашения</b> — открой уведомления"
+        await safe_render(
+            query,
+            text,
+            get_clan_menu(member.role, has_incoming_invites=has_incoming_invites),
+        )
 
 
 @router.callback_query(ClanMenu.filter(F.action == "menu"))
 async def cb_menu(query: CallbackQuery, state: FSMContext) -> None:
     await safe_answer(query)
     await cb_clans(query, state)
+
+
+@router.callback_query(ClanMenu.filter(F.action == "invites"))
+async def cb_invites(query: CallbackQuery, state: FSMContext) -> None:
+    await safe_answer(query)
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await safe_render(query, "❌ Сначала /start", get_no_clan_menu())
+            return
+        pending = await get_pending_invites(session, user.id)
+
+    if not pending:
+        await cb_clans(query, state)
+        return
+
+    text = "📨 <b>Приглашения в кланы:</b>"
+    for invite, invited_clan, inviter in pending:
+        text += (
+            f"\n\n🏰 [{escape(invited_clan.tag)}] {escape(invited_clan.name)}\n"
+            f"От: @{escape(inviter.username)}\n"
+            f"⏳ Действует до: {invite.expires_at:%d.%m.%Y %H:%M}"
+        )
+
+    await safe_render(
+        query,
+        text,
+        get_invites_menu([invite.id for invite, _, _ in pending]),
+    )
+
+
+@router.callback_query(ClanMenu.filter(F.action == "accept_invite"))
+async def cb_accept_invite(query: CallbackQuery, callback_data: ClanMenu) -> None:
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await safe_answer(query, "❌ Сначала /start", show_alert=True)
+            return
+
+        result = await accept_invite(session, user, callback_data.invite_id)
+        if not result.ok:
+            await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+            return
+        clan = await session.get(Clan, result.clan_id)
+
+    await safe_answer(query, "✅ Приглашение принято")
+    clan_text = f"[{escape(clan.tag)}] {escape(clan.name)}" if clan else f"#{result.clan_id}"
+    await safe_render(
+        query,
+        f"🎉 <b>Ты в клане {clan_text}!</b>\n\nОткрывай Кубок и суточную норму.",
+        get_clan_menu("member"),
+    )
+
+
+@router.callback_query(ClanMenu.filter(F.action == "decline_invite"))
+async def cb_decline_invite(
+    query: CallbackQuery,
+    callback_data: ClanMenu,
+    state: FSMContext,
+) -> None:
+    async with AsyncSessionLocal() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == query.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await safe_answer(query, "❌ Сначала /start", show_alert=True)
+            return
+
+        result = await decline_invite(session, user, callback_data.invite_id)
+        if not result.ok:
+            await safe_answer(query, f"❌ {result.reason}", show_alert=True)
+            return
+
+    await safe_answer(query, "✅ Приглашение отклонено")
+    await cb_invites(query, state)
 
 
 # ═════════════════════════════════════════════
@@ -398,8 +484,19 @@ async def handle_invite(message: Message, state: FSMContext) -> None:
         target_tg = target.telegram_id
         
     await message.answer(f"✅ Приглашение отправлено @{target_name}")
+    invitation_text = (
+        "📨 <b>Тебя пригласили в клан</b>\n\n"
+        f"🏰 [{escape(clan.tag)}] {escape(clan.name)}\n"
+        f"От: @{escape(message.from_user.username or 'игрок')}\n\n"
+        "Прими или отклони приглашение кнопками ниже 👇"
+    )
     try:
-        await message.bot.send_message(target_tg, f"📨 Тебя пригласили в клан [{clan.tag}]! Зайди в раздел Кланы.", parse_mode="HTML")
+        await message.bot.send_message(
+            target_tg,
+            invitation_text,
+            reply_markup=get_invites_menu([result.data["invite_id"]]),
+            parse_mode="HTML",
+        )
     except Exception:
         pass
 

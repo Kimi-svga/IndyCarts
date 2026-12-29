@@ -12,12 +12,14 @@ NOW = datetime(2026, 1, 10, 12, 0)
 class FakeBot:
     def __init__(self):
         self.messages = []
+        self.reply_markups = []
         self.fail = False
 
-    async def send_message(self, telegram_id, text, parse_mode=None):
+    async def send_message(self, telegram_id, text, parse_mode=None, reply_markup=None):
         if self.fail:
             raise RuntimeError("test send failure")
         self.messages.append((telegram_id, text, parse_mode))
+        self.reply_markups.append(reply_markup)
 
 
 async def add_user(session, telegram_id, **kwargs):
@@ -69,6 +71,10 @@ async def test_daily_reward_notifications_are_filtered_and_deduplicated(test_db,
 
     assert await notifications.send_daily_reward_notifications(NOW) == 2
     assert {message[0] for message in fake_bot.messages} == {101, 103}
+    assert (
+        fake_bot.reply_markups[0].inline_keyboard[0][0].text
+        == "🎁 Забрать ежедневку"
+    )
     assert await notifications.send_daily_reward_notifications(NOW) == 0
     assert len(fake_bot.messages) == 2
 
@@ -119,6 +125,7 @@ async def test_plus_case_notifications_require_active_subscription(test_db, monk
 
     assert await notifications.send_plus_daily_case_notifications(NOW) == 2
     assert {message[0] for message in fake_bot.messages} == {201, 205}
+    assert fake_bot.reply_markups[0].inline_keyboard[0][0].callback_data == "plus_daily_case"
     assert await notifications.send_plus_daily_case_notifications(NOW) == 0
 
 
