@@ -1,0 +1,6 @@
+interface:
+  display_name: "IndyCarts Backend"
+  short_description: "Implements and reviews FastAPI, aiogram, SQLAlchemy async, migrations, and pytest changes for IndyCarts"
+  default_prompt: "Review or implement the requested IndyCarts backend change using the indycarts-backend skill. Inspect callers, transactions, authorization, models, and focused tests. Preserve naive UTC DateTime columns and existing architecture. Report file:line evidence and exact verification results; do not claim baseline failures are fixed."
+policy:
+  allow_implicit_invocation: false

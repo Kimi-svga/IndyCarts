@@ -1,0 +1,6 @@
+interface:
+  display_name: "IndyCarts Frontend"
+  short_description: "Implements and reviews strict TypeScript, accessible DOM UI, CSS, API contracts, and Vite builds for IndyCarts"
+  default_prompt: "Review or implement the requested IndyCarts frontend change using the indycarts-frontend skill. Preserve strict TypeScript, lazy racing imports, existing design tokens, and generated-file boundaries. Escape untrusted HTML, clean up DOM lifecycles, and report build versus visual verification accurately."
+policy:
+  allow_implicit_invocation: false

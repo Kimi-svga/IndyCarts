@@ -27,6 +27,16 @@ Local reference set for IndyCarts. Downloaded from the upstream `main` branches 
 
 The Jakub Krehel license is also included as `jakubkrehel-LICENSE`.
 
+## Project-specific skills
+
+These original local skills encode IndyCarts engineering and delivery practices:
+
+- `indycarts-backend` — FastAPI, aiogram, async SQLAlchemy, migrations, transactions, authorization, and focused pytest verification.
+- `indycarts-frontend` — strict TypeScript, accessible DOM UI, API contracts, generated-file boundaries, and Vite builds.
+- `indycarts-delivery` — evidence-based review, explicit staging, baseline-aware checks, Git branches, draft PRs, and safety gates.
+
+Each skill includes `SKILL.md` and optional `agents/openai.yaml` launcher metadata. Repository instructions and session safety rules take precedence over these skills.
+
 ## Scope
 
 Runtime `SKILL.md`, reference/probe files, launcher metadata and optional motion scripts are included. Upstream `evals` directories are excluded. No third-party install script or motion script was executed.
