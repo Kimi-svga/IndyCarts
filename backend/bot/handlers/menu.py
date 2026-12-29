@@ -47,10 +47,10 @@ async def show_main_menu(
 
 
 @router.callback_query(MainMenu.filter(F.action == "back"))
-async def cb_back(query: CallbackQuery) -> None:
+async def cb_back(query: CallbackQuery, main_user: User | None = None) -> None:
     """Возврат в главное меню."""
     await safe_answer(query)
-    await show_main_menu(query)
+    await show_main_menu(query, user=main_user)
 
 
 @router.callback_query(MainMenu.filter(F.action == "plus"))
