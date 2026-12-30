@@ -78,6 +78,7 @@ ADMIN_COMMANDS = """
 /stats_pvp — PvP
 /stats_plus — Indy+
 /stats_tech — техника
+/health — диагностика БД, Telegram API и webhook
 /winter_add — добавить товар в зимний магазин
 /winter_list — товары зимнего магазина
 /winter_remove ID — удалить товар

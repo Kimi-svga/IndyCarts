@@ -118,6 +118,8 @@ Start with `/start`. The in-bot `/help` command shows the commands available for
 
 The role-based command list is maintained in [backend/bot/handlers/help.py](backend/bot/handlers/help.py).
 
+Admins can use `/health` for database, Telegram API, webhook, and event-loop diagnostics.
+
 ## Automatic GitHub Releases
 
 The **GitHub Release** workflow automatically creates and publishes a GitHub Release when a tag in `vMAJOR.MINOR.PATCH` format is pushed. It does not deploy the app.
