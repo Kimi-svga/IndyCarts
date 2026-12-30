@@ -7,6 +7,7 @@ from backend.bot.handlers import (
     admin_events, alt, auction, bank, cards, clan, craft, daily, dice, friends, group, help, market, menu, plus,
     profile, promo, pvp, rating, ref, roles, shop, start, stats,
     support, support_panel, trade, admin_winter, premium, admin_gems,
+    health,
 )
 from backend.bot.middlewares.ban import BanMiddleware
 from backend.bot.middlewares.callback import CallbackAnswerMiddleware
@@ -39,7 +40,7 @@ for r in (
     bank, rating, promo, admin, admin_bans, admin_tools,
     admin_broadcast, admin_cards, roles, shop, ref, stats,
     plus,
-    support, support_panel, help,
+    support, support_panel, help, health,
     friends, trade, auction,
     menu,
     clan,
