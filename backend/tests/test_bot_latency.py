@@ -9,6 +9,7 @@ os.environ.setdefault("WEBHOOK_SECRET", "test-secret")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:password@localhost:5432/test")
 
 from backend.bot.handlers import menu as menu_module
+from backend.bot.keyboards.main import MainMenu, get_main_menu
 from backend.bot.middlewares import last_seen as last_seen_module
 from backend.bot.middlewares.callback import CallbackAnswerMiddleware
 from backend.bot.middlewares.last_seen import LastSeenMiddleware
@@ -222,6 +223,8 @@ async def test_main_menu_uses_one_query_and_preserves_stats(
         text = await build_main_menu_text(user, session)
 
     assert execute_calls == 1
+    assert "❄️🎄" in text
+    assert "С Новым годом" in text
     assert "⚡🔥" in text
     assert "🃏 <b>1</b> карт" in text
     assert "💎 <b>150</b>" in text
@@ -246,3 +249,16 @@ async def test_main_menu_without_badges(test_db) -> None:
 
     assert "@testuser" in text
     assert "🃏 <b>0</b> карт" in text
+
+
+def test_main_menu_new_year_button_keeps_callback_data() -> None:
+    markup = get_main_menu()
+    buttons = [button for row in markup.inline_keyboard for button in row]
+    daily_button = next(
+        button
+        for button in buttons
+        if button.callback_data == MainMenu(action="daily").pack()
+    )
+
+    assert daily_button.text == "🎁 Ежедневка"
+    assert all(button.callback_data for button in buttons)

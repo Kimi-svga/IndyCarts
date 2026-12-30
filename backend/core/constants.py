@@ -80,7 +80,8 @@ USERNAME_PATTERN = r"^[A-Za-z][A-Za-z0-9_]{2,19}$"
 # UI · Главное меню
 # ─────────────────────────────────────────────
 
-MAIN_MENU_TITLE = "🏁 <b>Indy Carts</b>"
+MAIN_MENU_TITLE = "❄️🎄 <b>Indy Carts</b> 🎄❄️"
+MAIN_MENU_NEW_YEAR_GREETING = "🎄 <b>С Новым годом!</b> ❄️"
 
 MAIN_MENU_BUTTONS = [
     ("👤 Профиль",   "profile"),
@@ -93,7 +94,7 @@ MAIN_MENU_BUTTONS = [
     ("🏰 Кланы",     "clans"),
     ("🏆 Рейтинг",   "rating"),
     ("👥 Рефералка", "ref"),
-    ("📅 Ежедневка", "daily"),
+    ("🎁 Ежедневка", "daily"),
     ("💎 Indy+",     "plus"),
     ("🔄 Обмены", "trades"),
 ]

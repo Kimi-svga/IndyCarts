@@ -5,7 +5,11 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.constants import CLAN_ROLE_EMOJI, MAIN_MENU_TITLE
+from backend.core.constants import (
+    CLAN_ROLE_EMOJI,
+    MAIN_MENU_NEW_YEAR_GREETING,
+    MAIN_MENU_TITLE,
+)
 from backend.db.models import Badge, Card, Clan, ClanMember, Friend, User, UserBadge, UserCard
 
 
@@ -104,7 +108,8 @@ async def build_main_menu_text(
         title_line = f"\n{user.custom_title}"
 
     text = (
-        f"{MAIN_MENU_TITLE}\n\n"
+        f"{MAIN_MENU_TITLE}\n"
+        f"{MAIN_MENU_NEW_YEAR_GREETING}\n\n"
         f"👤 <b>@{user.username}</b>{badges_text}{title_line}{clan_line}\n"
         f"💰 <b>{user.balance:,}</b>\n"
         f"🃏 <b>{cards_count}</b> карт · 💎 <b>{collection_value:,}</b>\n"
