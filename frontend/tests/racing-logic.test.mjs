@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import { CatmullRomCurve3, Vector3 } from 'three';
 
 const source = await readFile(new URL('../src/ui/racing/logic.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, {
@@ -18,7 +19,10 @@ const {
   createRaceState,
   getGearLabel,
   getRpm,
+  getTrackCenterline,
+  projectToTrack,
   resetToCheckpoint,
+  TRACK_CURVE_TENSION,
   updateRace,
 } = logic;
 
@@ -101,4 +105,50 @@ test('rpm stays within idle and redline bounds', () => {
   assert.equal(getRpm(10000, CARS[0], 6, false), MAX_RPM);
   assert.equal(getGearLabel(stateAt(0)), 'N');
   assert.equal(getGearLabel(stateAt(-5)), 'R');
+});
+
+test('track centerline passes through control points and closes', () => {
+  const centerline = getTrackCenterline(track, 30);
+  assert.equal(centerline.length, 31);
+
+  for (const point of track.points.slice(0, -1)) {
+    const projection = projectToTrack(point, centerline);
+    assert.ok(projection.distance < 0.000001);
+  }
+
+  const first = centerline[0];
+  const last = centerline[centerline.length - 1];
+  assert.ok(Math.hypot(first.x - last.x, first.y - last.y) < 0.000001);
+});
+
+test('centerline matches Three.js curve samples', () => {
+  const curve = new CatmullRomCurve3(
+    track.points.slice(0, -1).map((point) => new Vector3(point.x, 0, point.y)),
+    true,
+    'catmullrom',
+    TRACK_CURVE_TENSION,
+  );
+  const expected = curve.getPoints(30);
+  const actual = getTrackCenterline(track, 30);
+
+  actual.forEach((point, index) => {
+    const reference = expected[index];
+    assert.ok(Math.hypot(point.x - reference.x, point.y - reference.z) < 0.000001);
+  });
+});
+
+test('steering sensitivity increases analog turn response', () => {
+  const state = stateAt(100);
+  const normal = updateRace(
+    state,
+    { ...baseInput, steer: 0.5, steeringSensitivity: 1 },
+    1 / 60,
+  );
+  const sensitive = updateRace(
+    state,
+    { ...baseInput, steer: 0.5, steeringSensitivity: 1.5 },
+    1 / 60,
+  );
+
+  assert.ok(Math.abs(sensitive.angle - state.angle) > Math.abs(normal.angle - state.angle));
 });

@@ -34,6 +34,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   RACING_HEIGHT,
   RACING_WIDTH,
+  TRACK_CURVE_DIVISIONS,
+  TRACK_CURVE_TENSION,
   TRACK_HALF_WIDTH,
   type CarSpec,
   type Point,
@@ -385,7 +387,7 @@ function createTrackCurve(track: TrackSpec): CatmullRomCurve3 {
   const closed = Math.hypot(first.x - last.x, first.y - last.y) < 0.01;
   const source = closed ? track.points.slice(0, -1) : track.points;
   const points = source.map((point) => toVector(point));
-  return new CatmullRomCurve3(points, true, 'catmullrom', 0.15);
+  return new CatmullRomCurve3(points, closed, 'catmullrom', TRACK_CURVE_TENSION);
 }
 
 function createRibbon(
@@ -395,7 +397,7 @@ function createRibbon(
   height: number,
   offset = 0,
 ): Mesh {
-  const points = curve.getPoints(180);
+  const points = curve.getPoints(TRACK_CURVE_DIVISIONS);
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -433,7 +435,9 @@ function createRibbon(
 }
 
 function createCenterLine(curve: CatmullRomCurve3): Line {
-  const points = curve.getPoints(180).map((point) => new Vector3(point.x, 0.08, point.z));
+  const points = curve.getPoints(TRACK_CURVE_DIVISIONS).map(
+    (point) => new Vector3(point.x, 0.08, point.z),
+  );
   const geometry = new BufferGeometry().setFromPoints(points);
   const line = new Line(
     geometry,

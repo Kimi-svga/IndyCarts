@@ -49,6 +49,14 @@ export function renderRacing(container: HTMLElement): () => void {
           <option value="manual">Механика</option>
         </select>
       </label>
+      <label class="racing-difficulty">
+        <span>Чувствительность руля</span>
+        <select data-role="steering-sensitivity">
+          <option value="0.75">Мягкая</option>
+          <option value="1" selected>Обычная</option>
+          <option value="1.35">Быстрая</option>
+        </select>
+      </label>
       <button class="racing-start" type="button">Начать заезд</button>
       <div class="racing-hint">Управление: WASD или геймпад. На телефоне руль слева, педали справа. Для механики используй E/Q или кнопки переключения.</div>
     </div>
@@ -90,10 +98,10 @@ export function renderRacing(container: HTMLElement): () => void {
       <div class="racing-orientation-hint">Поверни телефон горизонтально для лучшего обзора</div>
       <div class="racing-touch-controls">
         <div class="racing-steering" data-role="steering" role="slider" aria-label="Руль" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" tabindex="0">
-          <svg class="racing-steering-wheel" data-role="steering-wheel" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="42" fill="#252a32" stroke="#d5d9e0" stroke-width="8" />
-            <path d="M50 50 L17 34 M50 50 L83 34 M50 50 L50 91" fill="none" stroke="#f0f2f5" stroke-width="7" stroke-linecap="round" />
-            <circle cx="50" cy="50" r="13" fill="#e10600" stroke="#ffffff" stroke-width="2" />
+          <svg class="racing-steering-wheel" data-role="steering-wheel" viewBox="0 0 120 100" aria-hidden="true">
+            <ellipse cx="60" cy="50" rx="52" ry="38" fill="#252a32" stroke="#d5d9e0" stroke-width="7" />
+            <path d="M60 50 L20 32 M60 50 L100 32 M60 50 L60 88" fill="none" stroke="#f0f2f5" stroke-width="7" stroke-linecap="round" />
+            <rect x="48" y="38" width="24" height="24" rx="6" fill="#e10600" stroke="#ffffff" stroke-width="2" />
           </svg>
           <span class="racing-control-caption">Руль</span>
         </div>
@@ -126,6 +134,10 @@ export function renderRacing(container: HTMLElement): () => void {
   const penaltyElement = requiredElement<HTMLElement>(root, '[data-racing-penalty]');
   const difficultySelect = requiredElement<HTMLSelectElement>(root, '[data-role="difficulty"]');
   const transmissionSelect = requiredElement<HTMLSelectElement>(root, '[data-role="transmission"]');
+  const steeringSensitivitySelect = requiredElement<HTMLSelectElement>(
+    root,
+    '[data-role="steering-sensitivity"]',
+  );
   const dashboard = new RacingDashboard(root);
   let scene: RacingSceneType | null = null;
   let starting = false;
@@ -134,6 +146,7 @@ export function renderRacing(container: HTMLElement): () => void {
   let selectedCar: CarSpec = CARS[0];
   let selectedTrack: TrackSpec = TRACKS[0];
   let selectedTransmission: TransmissionType = 'automatic';
+  let steeringSensitivity = Number(steeringSensitivitySelect.value);
   let difficulty = Number(difficultySelect.value);
   let race: RaceState | null = null;
   let bots: RaceState[] = [];
@@ -153,7 +166,7 @@ export function renderRacing(container: HTMLElement): () => void {
     handbrake: false,
   };
 
-  const touchControls = new RacingTouchControls(root);
+  const touchControls = new RacingTouchControls(root, steeringSensitivity);
 
   const fullscreen = new RacingFullscreenController(root, (active) => {
     fullscreenButton.textContent = active ? 'Выход' : 'Полный экран';
@@ -222,6 +235,10 @@ export function renderRacing(container: HTMLElement): () => void {
   });
   transmissionSelect.addEventListener('change', () => {
     selectedTransmission = transmissionSelect.value as TransmissionType;
+  });
+  steeringSensitivitySelect.addEventListener('change', () => {
+    steeringSensitivity = Number(steeringSensitivitySelect.value);
+    touchControls.setSensitivity(steeringSensitivity);
   });
   updateChoices();
 
@@ -361,6 +378,7 @@ export function renderRacing(container: HTMLElement): () => void {
         right: right || steer > 0.08,
         handbrake,
         steer,
+        steeringSensitivity,
         shift: requestedShift,
       };
     }
@@ -391,6 +409,7 @@ export function renderRacing(container: HTMLElement): () => void {
       right,
       handbrake,
       steer,
+      steeringSensitivity,
       shift: requestedShift,
     };
   };

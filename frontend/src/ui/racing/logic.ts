@@ -23,6 +23,7 @@ export interface TrackSpec {
   readonly id: string;
   readonly name: string;
   readonly points: readonly Point[];
+  readonly centerline?: readonly Point[];
 }
 
 export type TransmissionType = 'automatic' | 'manual';
@@ -34,6 +35,7 @@ export interface RaceInput {
   readonly right: boolean;
   readonly handbrake: boolean;
   readonly steer?: number;
+  readonly steeringSensitivity?: number;
   readonly shift?: -1 | 0 | 1;
 }
 
@@ -72,6 +74,8 @@ export const RACING_HEIGHT = 540;
 export const CHECKPOINT_RADIUS = 58;
 export const TRACK_HALF_WIDTH = 36;
 export const TRACK_HARD_LIMIT = 82;
+export const TRACK_CURVE_DIVISIONS = 180;
+export const TRACK_CURVE_TENSION = 0.15;
 export const FIXED_TIME_STEP = 1 / 60;
 export const RACE_LAPS = 3;
 export const RESET_PENALTY_SECONDS = 3;
@@ -156,6 +160,9 @@ export function createRaceState(
   gridSlot = 0,
   transmission: TransmissionType = 'automatic',
 ): RaceState {
+  if (!track.centerline) {
+    track = { ...track, centerline: getTrackCenterline(track) };
+  }
   const start = track.points[0];
   const next = track.points[1] ?? start;
   const angle = Math.atan2(next.y - start.y, next.x - start.x);
@@ -307,9 +314,14 @@ export function updateRace(
   if (input.backward && forwardSpeed > 0 && nextForward < 0) nextForward = 0;
   nextForward = clamp(nextForward, -state.car.maxSpeed * 0.35, state.car.maxSpeed);
 
-  const steering = input.steer === undefined || input.steer === 0
+  const requestedSteering = input.steer === undefined || input.steer === 0
     ? Number(input.right) - Number(input.left)
     : clamp(input.steer, -1, 1);
+  const steering = clamp(
+    requestedSteering * clamp(input.steeringSensitivity ?? 1, 0.25, 2),
+    -1,
+    1,
+  );
   const steerAngle = steering * state.car.maxSteerAngle
     / (1 + Math.abs(forwardSpeed) / STEERING_SPEED_REFERENCE);
   const handbrakeSteer = input.handbrake ? 1.25 : 1;
@@ -336,7 +348,10 @@ export function updateRace(
   let penaltySeconds = state.penaltySeconds;
   let penalties = state.penalties;
 
-  const projection = projectToTrack({ x, y }, state.track.points);
+  const projection = projectToTrack(
+    { x, y },
+    state.track.centerline ?? state.track.points,
+  );
   const onTrack = projection.distance <= TRACK_HALF_WIDTH;
 
   if (!onTrack) {
@@ -461,6 +476,89 @@ export function getNextPoint(state: RaceState): Point | null {
 
 export function getRaceProgress(state: RaceState): number {
   return (state.lap - 1) * state.track.points.length + state.nextPoint;
+}
+
+export function getTrackCenterline(
+  track: TrackSpec,
+  divisions = TRACK_CURVE_DIVISIONS,
+): readonly Point[] {
+  if (track.centerline && divisions === TRACK_CURVE_DIVISIONS) {
+    return track.centerline;
+  }
+
+  const first = track.points[0];
+  const last = track.points[track.points.length - 1];
+  if (!first || !last) return [];
+
+  const closed = Math.hypot(first.x - last.x, first.y - last.y) < 0.01;
+  const source = closed ? track.points.slice(0, -1) : track.points;
+  if (source.length < 2) return source;
+
+  const count = Math.max(1, Math.floor(divisions));
+  return Array.from({ length: count + 1 }, (_, index) => sampleTrackCurve(
+    source,
+    index / count,
+    closed,
+    TRACK_CURVE_TENSION,
+  ));
+}
+
+function sampleTrackCurve(
+  points: readonly Point[],
+  t: number,
+  closed: boolean,
+  tension: number,
+): Point {
+  const length = points.length;
+  const p = (length - (closed ? 0 : 1)) * t;
+  let intPoint = Math.floor(p);
+  let weight = p - intPoint;
+
+  if (closed) {
+    intPoint += intPoint > 0
+      ? 0
+      : (Math.floor(Math.abs(intPoint) / length) + 1) * length;
+  } else if (weight === 0 && intPoint === length - 1) {
+    intPoint = length - 2;
+    weight = 1;
+  }
+
+  const p0 = closed || intPoint > 0
+    ? points[(intPoint - 1 + length) % length]
+    : {
+      x: points[0].x * 2 - points[1].x,
+      y: points[0].y * 2 - points[1].y,
+    };
+  const p1 = points[intPoint % length];
+  const p2 = points[(intPoint + 1) % length];
+  const p3 = closed || intPoint + 2 < length
+    ? points[(intPoint + 2) % length]
+    : {
+      x: points[length - 1].x * 2 - points[length - 2].x,
+      y: points[length - 1].y * 2 - points[length - 2].y,
+    };
+
+  return {
+    x: catmullRomCoordinate(p0.x, p1.x, p2.x, p3.x, weight, tension),
+    y: catmullRomCoordinate(p0.y, p1.y, p2.y, p3.y, weight, tension),
+  };
+}
+
+function catmullRomCoordinate(
+  x0: number,
+  x1: number,
+  x2: number,
+  x3: number,
+  t: number,
+  tension: number,
+): number {
+  const t0 = tension * (x2 - x0);
+  const t1 = tension * (x3 - x1);
+  const c0 = x1;
+  const c1 = t0;
+  const c2 = -3 * x1 + 3 * x2 - 2 * t0 - t1;
+  const c3 = 2 * x1 - 2 * x2 + t0 + t1;
+  return c0 + c1 * t + c2 * t * t + c3 * t * t * t;
 }
 
 export function projectToTrack(point: Point, points: readonly Point[]): TrackProjection {

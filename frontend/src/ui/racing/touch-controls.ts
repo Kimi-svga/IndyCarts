@@ -22,9 +22,11 @@ export class RacingTouchControls {
   private steeringStartSteer = 0;
   private returnFrame = 0;
   private steer = 0;
+  private sensitivity = 1;
   private disposed = false;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, sensitivity = 1) {
+    this.sensitivity = clamp(sensitivity, 0.25, 2);
     this.steering = requiredElement<HTMLElement>(root, '[data-role="steering"]');
     this.wheel = requiredElement<SVGElement>(root, '[data-role="steering-wheel"]');
     this.pedals = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-control]'));
@@ -38,6 +40,11 @@ export class RacingTouchControls {
       steer: this.steer,
       ...this.pedalState,
     };
+  }
+
+  setSensitivity(value: number): void {
+    this.sensitivity = clamp(value, 0.25, 2);
+    this.updateWheel();
   }
 
   reset(): void {
@@ -81,7 +88,7 @@ export class RacingTouchControls {
       if (this.disposed || event.pointerId !== this.steeringPointer) return;
       event.preventDefault();
       const rect = this.steering.getBoundingClientRect();
-      const range = Math.max(48, rect.width * 0.75);
+      const range = Math.max(36, rect.width * 0.45);
       this.setSteer(this.steeringStartSteer + (event.clientX - this.steeringStartX) / range);
     });
 
@@ -166,8 +173,9 @@ export class RacingTouchControls {
   }
 
   private updateWheel(): void {
-    this.wheel.style.transform = `rotate(${this.steer * 150}deg)`;
-    this.steering.setAttribute('aria-valuenow', this.steer.toFixed(2));
+    const visualSteer = clamp(this.steer * this.sensitivity, -1, 1);
+    this.wheel.style.transform = `rotate(${visualSteer * 150}deg)`;
+    this.steering.setAttribute('aria-valuenow', visualSteer.toFixed(2));
   }
 
   private returnToCenter(): void {

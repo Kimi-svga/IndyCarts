@@ -194,8 +194,8 @@
 
 .racing-touch-controls {
   display: grid;
-  grid-template-columns: minmax(104px, 0.85fr) minmax(0, 1.15fr);
-  gap: 14px;
+  grid-template-columns: minmax(132px, 0.95fr) minmax(0, 1.05fr);
+  gap: 12px;
   align-items: end;
 }
 
@@ -205,7 +205,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
-  min-height: 140px;
+  min-height: 170px;
   outline: none;
   cursor: grab;
   touch-action: none;
@@ -224,8 +224,8 @@
 
 .racing-steering-wheel {
   display: block;
-  width: 104px;
-  height: 104px;
+  width: 140px;
+  height: 112px;
   opacity: 1;
   transition: transform 60ms linear;
   will-change: transform;
@@ -242,7 +242,7 @@
 .racing-pedals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .racing-pedal {
@@ -250,15 +250,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
-  min-height: 72px;
-  padding: 10px 8px;
+  min-height: 108px;
+  padding: 14px 10px;
   color: #fff;
-  background: #252a32;
-  border: 2px solid #596273;
-  border-radius: 14px;
-  box-shadow: 0 4px 0 #11151b;
+  background: rgba(37, 42, 50, 0.62);
+  border: 2px solid rgba(89, 98, 115, 0.72);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 rgba(17, 21, 27, 0.72);
+  backdrop-filter: blur(6px);
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -283,25 +284,25 @@
 
 .racing-pedal-gas {
   color: #fff;
-  background: #16834a;
-  border-color: #36c875;
-  box-shadow: 0 4px 0 #0b4d2b;
+  background: rgba(22, 131, 74, 0.62);
+  border-color: rgba(54, 200, 117, 0.85);
+  box-shadow: 0 5px 0 rgba(11, 77, 43, 0.72);
 }
 
 .racing-pedal-brake {
   color: #fff;
-  background: #a82e38;
-  border-color: #ef6470;
-  box-shadow: 0 4px 0 #641d25;
+  background: rgba(168, 46, 56, 0.62);
+  border-color: rgba(239, 100, 112, 0.85);
+  box-shadow: 0 5px 0 rgba(100, 29, 37, 0.72);
 }
 
 .racing-pedal-drift {
   grid-column: 1 / -1;
-  min-height: 52px;
+  min-height: 64px;
   color: #171717;
-  background: #f2b84b;
-  border-color: #ffd77e;
-  box-shadow: 0 4px 0 #9a6a12;
+  background: rgba(242, 184, 75, 0.62);
+  border-color: rgba(255, 215, 126, 0.85);
+  box-shadow: 0 5px 0 rgba(154, 106, 18, 0.72);
 }
 
 .racing-pedal:active,
@@ -530,6 +531,20 @@
 
   .racing-choice {
     padding: 7px;
+  }
+
+  .racing-touch-controls {
+    grid-template-columns: minmax(112px, 0.9fr) minmax(0, 1.1fr);
+    gap: 8px;
+  }
+
+  .racing-steering-wheel {
+    width: 120px;
+    height: 96px;
+  }
+
+  .racing-pedal {
+    min-height: 92px;
   }
 
   .racing-choice-visual svg,
