@@ -9,6 +9,12 @@
   --accent-text: #ff1801;
   --glass-bg: color-mix(in srgb, var(--bg-2) 88%, transparent);
   --glass-border: color-mix(in srgb, var(--text) 12%, transparent);
+  --glass-nav-bg: color-mix(in srgb, var(--bg-2) 72%, transparent);
+  --glass-nav-border: color-mix(in srgb, var(--text) 14%, transparent);
+  --glass-nav-highlight: rgba(255, 255, 255, 0.16);
+  --glass-nav-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  --glass-nav-blur: 30px;
+  --glass-nav-saturate: 180%;
   --bg: #101114;
   --bg-2: #17191e;
   --bg-3: #1d2026;
@@ -80,6 +86,9 @@
   --text-mute: #626b77;
   --line: #e1e5ea;
   --line-2: #cbd2db;
+  --glass-nav-bg: color-mix(in srgb, var(--bg-2) 78%, transparent);
+  --glass-nav-highlight: rgba(255, 255, 255, 0.7);
+  --glass-nav-shadow: 0 12px 40px rgba(17, 20, 24, 0.12);
   --color-success: #18794e;
   --color-warning: #8a5a00;
   --color-danger: #c92a2a;
