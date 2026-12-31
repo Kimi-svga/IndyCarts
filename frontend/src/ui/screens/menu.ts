@@ -101,15 +101,9 @@ export function renderMenu(
 
       <button class="tile t-4x1 tile-feed" data-screen="feed">
         <span class="tf-dot"></span>
-        <div class="tf-text"><b>Сегодня</b> · ${streak} дн. стрик · ${snowflakes} снежинок</div>
+        <div class="tf-text"><b>Сегодня</b><span>${streak} дн. стрик</span><span>${snowflakes} снежинок</span></div>
         <div class="tf-time">сегодня</div>
       </button>
-    </div>
-
-    <div class="design-credit">
-      <span class="credit-line"></span>
-      <span class="credit-text">Design by <b>Expo</b></span>
-      <span class="credit-line"></span>
     </div>
 
   `;
