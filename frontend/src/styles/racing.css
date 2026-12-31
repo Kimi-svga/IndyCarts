@@ -579,10 +579,10 @@ body.racing-fullscreen-active {
   display: flex;
   flex-direction: column;
   padding:
-    max(8px, env(safe-area-inset-top))
-    max(8px, env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom))
-    max(8px, env(safe-area-inset-left));
+    max(8px, var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px)))
+    max(8px, var(--tg-content-safe-area-inset-right, env(safe-area-inset-right, 0px)))
+    max(8px, var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+    max(8px, var(--tg-content-safe-area-inset-left, env(safe-area-inset-left, 0px)));
   overflow: hidden;
   background: var(--bg);
 }

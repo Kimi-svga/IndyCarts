@@ -11,6 +11,8 @@ export type Radius = 'sharp' | 'normal' | 'round';
 export type Animations = 'on' | 'off';
 export type Halloween = 'on' | 'off';
 export type Winter = 'on' | 'off';
+export type FontFamily = 'unbounded' | 'onest' | 'manrope' | 'inter' | 'system';
+export type NavStyle = 'glass' | 'solid';
 
 export interface ThemePalette {
   bg: string;
@@ -40,6 +42,9 @@ export interface Settings {
   preset: ThemePreset;
   accent: Accent;
   fontSize: FontSize;
+  fontHead: FontFamily;
+  fontBody: FontFamily;
+  navStyle: NavStyle;
   density: Density;
   radius: Radius;
   animations: Animations;
@@ -52,11 +57,22 @@ export const DEFAULT_SETTINGS: Settings = {
   preset: 'default',
   accent: 'red',
   fontSize: 'medium',
+  fontHead: 'unbounded',
+  fontBody: 'onest',
+  navStyle: 'glass',
   density: 'normal',
   radius: 'normal',
   animations: 'on',
   halloween: 'off',
   winter: 'off',
+};
+
+export const FONT_FAMILIES: Record<FontFamily, { label: string; stack: string }> = {
+  unbounded: { label: 'Unbounded', stack: "'Unbounded', sans-serif" },
+  onest: { label: 'Onest', stack: "'Onest', sans-serif" },
+  manrope: { label: 'Manrope', stack: "'Manrope', sans-serif" },
+  inter: { label: 'Inter', stack: "'Inter', sans-serif" },
+  system: { label: 'Системный', stack: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" },
 };
 
 export const ACCENTS: Record<Accent, { color: string; hover: string; soft: string; text: string; darkText: string; label: string }> = {
@@ -248,6 +264,12 @@ export function applySettings(s: Settings): void {
   root.style.setProperty('--accent-hover', accent.hover);
   root.style.setProperty('--accent-soft', accent.soft);
   root.style.setProperty('--font-size-base', FONT_SIZES[s.fontSize] || FONT_SIZES.medium);
+
+  const fontHead = FONT_FAMILIES[s.fontHead] || FONT_FAMILIES.unbounded;
+  const fontBody = FONT_FAMILIES[s.fontBody] || FONT_FAMILIES.onest;
+  root.style.setProperty('--font-head', fontHead.stack);
+  root.style.setProperty('--font-body', fontBody.stack);
+  root.dataset.navStyle = s.navStyle === 'solid' ? 'solid' : 'glass';
 
   const d = DENSITIES[s.density] || DENSITIES.normal;
   root.style.setProperty('--space', d.space);
