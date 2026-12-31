@@ -1,6 +1,6 @@
 # IndyCarts Precision
 
-Direction: **Calm premium**. A restrained, modern interface inspired by Apple and Material guidance, adapted to the IndyCarts racing and card-game product.
+Direction: **Calm Precision + Game Juice**. A restrained, modern interface inspired by Apple and Material guidance, adapted to the IndyCarts racing and card-game product. The base UI stays calm; meaningful game moments can become more expressive.
 
 ## Principles
 
@@ -8,6 +8,7 @@ Direction: **Calm premium**. A restrained, modern interface inspired by Apple an
 - Color has a semantic role, not a decorative purpose.
 - One dominant element and one primary action per view.
 - Motion explains a change; it does not decorate every screen.
+- Game juice is reserved for rewards, rare cards and other meaningful moments.
 - Accessibility is a foundation, not a final polish step.
 
 ## Color roles
@@ -39,13 +40,23 @@ Contrast must be measured for the actual rendered foreground/background pairs in
 
 ## Typography
 
-Keep the existing font families for this phase:
+Default families:
 
 - `Onest` for body and interface text;
-- `Unbounded` for display headings;
+- `Unbounded` for display headings and the main screen;
 - `JetBrains Mono` only for code, commands, IDs and machine text.
 
+Users can choose separate fonts for the main screen and captions in Settings. Available choices are `Unbounded`, `Onest`, `Manrope`, `Inter` and the system UI font. Font choices are stored locally and applied through `--font-head` and `--font-body`.
+
 Use a semantic type scale in `rem`, unitless line heights, and `tabular-nums` for prices, counters and timers.
+
+## Navigation material
+
+The header and bottom navigation use a Liquid Glass-inspired material: translucent background, blurred and saturated backdrop, a subtle border and an inset highlight. The bottom navigation also has a soft elevation shadow.
+
+Glass tokens are semantic and theme-aware: `--glass-nav-bg`, `--glass-nav-border`, `--glass-nav-highlight`, `--glass-nav-shadow`, `--glass-nav-blur` and `--glass-nav-saturate`.
+
+Users can switch to a solid navigation material in Settings. This is the fallback for devices where backdrop filtering is expensive or unavailable.
 
 ## Layout and motion
 
@@ -58,4 +69,5 @@ Interactive motion is limited to meaningful state changes: press scale `0.96` ov
 1. Add semantic tokens and this guide.
 2. Clean the main menu without removing features.
 3. Apply the tokens to shared components and remaining screens.
-4. Verify light/dark themes, keyboard navigation, reduced motion and mobile widths in a browser.
+4. Add user-controlled fonts and Liquid Glass navigation with a solid fallback.
+5. Verify light/dark themes, keyboard navigation, reduced motion and mobile widths in a browser.
