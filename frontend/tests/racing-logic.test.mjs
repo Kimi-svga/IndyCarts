@@ -152,3 +152,20 @@ test('steering sensitivity increases analog turn response', () => {
 
   assert.ok(Math.abs(sensitive.angle - state.angle) > Math.abs(normal.angle - state.angle));
 });
+
+test('off-road surface reduces speed more than asphalt', () => {
+  const onTrack = updateRace(
+    { ...stateAt(100), x: 500, y: 100 },
+    baseInput,
+    1 / 60,
+  );
+  const offTrack = updateRace(
+    { ...stateAt(100), x: 500, y: 140 },
+    baseInput,
+    1 / 60,
+  );
+
+  assert.equal(onTrack.onTrack, true);
+  assert.equal(offTrack.onTrack, false);
+  assert.ok(offTrack.speed < onTrack.speed);
+});
