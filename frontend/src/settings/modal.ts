@@ -5,13 +5,14 @@
 import {
   ACCENTS,
   DEFAULT_SETTINGS,
+  FONT_FAMILIES,
   THEME_PRESETS,
   applySettings,
   loadSettings,
   saveSettings,
 } from './store';
 
-import type { Accent, Settings, ThemePreset } from './store';
+import type { Accent, FontFamily, Settings, ThemePreset } from './store';
 
 export class SettingsModal {
   private overlay: HTMLElement;
@@ -112,6 +113,32 @@ export class SettingsModal {
           ${this.option('fontSize', 'small', 'S')}
           ${this.option('fontSize', 'medium', 'M')}
           ${this.option('fontSize', 'large', 'L')}
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">Шрифт главного экрана</div>
+        <div class="setting-options font-options">
+          ${(Object.keys(FONT_FAMILIES) as FontFamily[]).map((font) =>
+            this.option('fontHead', font, FONT_FAMILIES[font].label),
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">Шрифт подписей</div>
+        <div class="setting-options font-options">
+          ${(Object.keys(FONT_FAMILIES) as FontFamily[]).map((font) =>
+            this.option('fontBody', font, FONT_FAMILIES[font].label),
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">Навигация</div>
+        <div class="setting-options">
+          ${this.option('navStyle', 'glass', 'Liquid Glass')}
+          ${this.option('navStyle', 'solid', 'Обычная')}
         </div>
       </div>
 

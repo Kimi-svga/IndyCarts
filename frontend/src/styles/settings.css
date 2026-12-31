@@ -69,6 +69,10 @@
   flex-wrap: wrap;
 }
 
+.font-options .setting-option {
+  flex: 1 1 30%;
+}
+
 .setting-option {
   flex: 1;
   min-width: 60px;
