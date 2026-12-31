@@ -23,6 +23,11 @@ from backend.core.constants import (
 )
 from backend.db.models import Card, PromoCode, PvpReward, Reward, User, AdminRole
 from backend.db.session import AsyncSessionLocal
+from backend.services.promo import (
+    build_new_year_promo_text,
+    format_promo_expiry_msk,
+    parse_promo_expiry,
+)
 
 router = Router()
 
@@ -44,6 +49,7 @@ class AddPromo(StatesGroup):
     attempts = State()
     max_acts = State()
     card = State()
+    expires_at = State()
 
 
 class Broadcast(StatesGroup):
@@ -263,14 +269,14 @@ async def handle_import(message: Message) -> None:
 async def cb_add_promo(query: CallbackQuery, state: FSMContext) -> None:
     await safe_answer(query)
     await state.set_state(AddPromo.code)
-    await safe_render(query, "🎁 Шаг 1/5: Код промокода")
+    await safe_render(query, "🎁 Шаг 1/6: Код промокода")
 
 
 @router.message(AddPromo.code)
 async def ap_code(message: Message, state: FSMContext) -> None:
     await state.update_data(code=message.text.strip().upper())
     await state.set_state(AddPromo.money)
-    await message.answer("Шаг 2/5: Монеты")
+    await message.answer("Шаг 2/6: Монеты")
 
 
 @router.message(AddPromo.money)
@@ -282,7 +288,7 @@ async def ap_money(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(money=money)
     await state.set_state(AddPromo.attempts)
-    await message.answer("Шаг 3/5: Попытки")
+    await message.answer("Шаг 3/6: Попытки")
 
 
 @router.message(AddPromo.attempts)
@@ -294,7 +300,7 @@ async def ap_attempts(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(attempts=attempts)
     await state.set_state(AddPromo.max_acts)
-    await message.answer("Шаг 4/5: Максимум активаций (0 = без лимита)")
+    await message.answer("Шаг 4/6: Максимум активаций (0 = без лимита)")
 
 
 @router.message(AddPromo.max_acts)
@@ -306,19 +312,36 @@ async def ap_max_acts(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(max_acts=max_acts if max_acts > 0 else None)
     await state.set_state(AddPromo.card)
-    await message.answer("Шаг 5/5: ID карты (0 = без карты)")
+    await message.answer("Шаг 5/6: ID карты (0 = без карты)")
 
 
 @router.message(AddPromo.card)
 async def ap_card(message: Message, state: FSMContext) -> None:
     try:
-        card_id = int(message.text.strip())
+        card_id = int((message.text or "").strip())
     except ValueError:
         await message.answer("❌ Число")
         return
 
+    await state.update_data(card_id=card_id)
+    await state.set_state(AddPromo.expires_at)
+    await message.answer(
+        "Шаг 6/6: Срок действия по МСК\n"
+        "Формат: ДД.ММ.ГГГГ ЧЧ:ММ, 24ч, 7д или 0 = без срока"
+    )
+
+
+@router.message(AddPromo.expires_at)
+async def ap_expires_at(message: Message, state: FSMContext) -> None:
+    try:
+        expires_at = parse_promo_expiry(message.text or "")
+    except ValueError as error:
+        await message.answer(f"❌ {error}")
+        return
+
     data = await state.get_data()
     await state.clear()
+    card_id = data.get("card_id", 0)
 
     async with AsyncSessionLocal() as session:
         session.add(PromoCode(
@@ -327,19 +350,54 @@ async def ap_card(message: Message, state: FSMContext) -> None:
             reward_attempts=data["attempts"],
             reward_card_id=card_id if card_id > 0 else None,
             max_activations=data.get("max_acts"),
+            expires_at=expires_at,
         ))
         await session.commit()
+        user_ids = (await session.execute(select(User.telegram_id))).scalars().all()
 
     card_text = f"\n🎴 + карта #{card_id}" if card_id > 0 else ""
     limit_text = f"\n🔢 Лимит: {data['max_acts']}" if data.get("max_acts") else "\n🔢 Без лимита"
+    if expires_at:
+        expiry_text = f"\n⏳ Действует до: {format_promo_expiry_msk(expires_at)} МСК"
+    else:
+        expiry_text = "\n⏳ Без ограничения по времени"
 
     await message.answer(
         f"✅ Промокод <code>{data['code']}</code> создан\n"
         f"💰 +{data['money']} монет\n"
         f"🎴 +{data['attempts']} попыток"
-        f"{card_text}{limit_text}",
+        f"{card_text}{limit_text}{expiry_text}",
         parse_mode="HTML",
     )
+
+    push_text = build_new_year_promo_text(
+        data["code"],
+        data["money"],
+        data["attempts"],
+        card_id if card_id > 0 else None,
+        expires_at,
+    )
+    sent = await send_new_year_promo_push(message, push_text, user_ids)
+    await message.answer(f"📨 Новогодний push: {sent}/{len(user_ids)}")
+
+
+async def send_new_year_promo_push(message: Message, text: str, user_ids: list[int]) -> int:
+    keyboard = InlineKeyboardBuilder()
+    keyboard.button(text="🎁 Активировать промокод", callback_data="enter_promo")
+    sent = 0
+    for user_id in user_ids:
+        try:
+            await message.bot.send_message(
+                user_id,
+                text,
+                parse_mode="HTML",
+                reply_markup=keyboard.as_markup(),
+            )
+            sent += 1
+        except Exception:
+            pass
+        await asyncio.sleep(0.05)
+    return sent
 
 
 # ─────────────────────────────────────────────
