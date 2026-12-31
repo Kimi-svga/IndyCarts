@@ -1,7 +1,3 @@
-/**
- * Модалка настроек.
- */
-
 import {
   ACCENTS,
   DEFAULT_SETTINGS,
@@ -11,6 +7,7 @@ import {
   loadSettings,
   saveSettings,
 } from './store';
+import { toggleTelegramFullscreen } from '@/core/telegram';
 
 import type { Accent, FontFamily, Settings, ThemePreset } from './store';
 
@@ -68,133 +65,152 @@ export class SettingsModal {
 
   private render(): void {
     const s = this.settings;
+    const telegram = window.Telegram?.WebApp;
+    const fullscreenSupported = typeof telegram?.requestFullscreen === 'function'
+      || typeof telegram?.exitFullscreen === 'function';
+    const fontOptions = (key: 'fontHead' | 'fontBody'): string =>
+      (Object.keys(FONT_FAMILIES) as FontFamily[])
+        .map((font) => this.option(key, font, FONT_FAMILIES[font].label))
+        .join('');
 
     this.content.innerHTML = `
-      <div class="settings-title">
-        <iconify-icon icon="lucide:settings" width="20" height="20"></iconify-icon>
-        Внешний вид
+      <div class="settings-header">
+        <div>
+          <div class="settings-title">
+            <iconify-icon icon="lucide:settings" width="20" height="20"></iconify-icon>
+            Настройки
+          </div>
+          <div class="settings-subtitle">Внешний вид и поведение</div>
+        </div>
+        <button class="settings-close" id="settings-close" type="button" aria-label="Закрыть">
+          <iconify-icon icon="lucide:x" width="18" height="18"></iconify-icon>
+        </button>
       </div>
 
-      <div class="setting-group">
-        <div class="setting-label">Тема</div>
-        <div class="setting-options">
-          ${this.option('theme', 'system', 'Системная')}
-          ${this.option('theme', 'dark', 'Тёмная')}
-          ${this.option('theme', 'light', 'Светлая')}
-        </div>
+      <div class="settings-section">
+        <div class="settings-section-title">Оформление</div>
+        ${this.row('Тема', `
+          <div class="setting-options">
+            ${this.option('theme', 'system', 'Системная')}
+            ${this.option('theme', 'dark', 'Тёмная')}
+            ${this.option('theme', 'light', 'Светлая')}
+          </div>
+        `)}
+        ${this.row('Акцент', `
+          <div class="accent-options">
+            ${(Object.keys(ACCENTS) as Accent[]).map((a) => `
+              <div class="accent-dot ${s.accent === a ? 'active' : ''}"
+                   data-accent="${a}"
+                   style="background: ${ACCENTS[a].color};"
+                   title="${String(ACCENTS[a].color)}">
+              </div>
+            `).join('')}
+          </div>
+        `)}
+        ${this.row('Арт-тема', `
+          <div class="setting-options">
+            ${(Object.keys(THEME_PRESETS) as ThemePreset[]).map((preset) =>
+              this.option('preset', preset, THEME_PRESETS[preset].label),
+            ).join('')}
+          </div>
+        `, (THEME_PRESETS[s.preset] || THEME_PRESETS.default).description)}
       </div>
 
-      <div class="setting-group">
-        <div class="setting-label">Акцент</div>
-        <div class="accent-options">
-          ${(Object.keys(ACCENTS) as Accent[]).map((a) => `
-            <div class="accent-dot ${s.accent === a ? 'active' : ''}"
-                 data-accent="${a}"
-                 style="background: ${ACCENTS[a].color};"
-                 title="${String(ACCENTS[a].color)}">
-            </div>
-          `).join('')}
-        </div>
+      <div class="settings-section">
+        <div class="settings-section-title">Типографика</div>
+        ${this.row('Размер', `
+          <div class="setting-options">
+            ${this.option('fontSize', 'small', 'S')}
+            ${this.option('fontSize', 'medium', 'M')}
+            ${this.option('fontSize', 'large', 'L')}
+          </div>
+        `)}
+        ${this.row('Главный экран', `
+          <div class="setting-options font-options">${fontOptions('fontHead')}</div>
+        `)}
+        ${this.row('Подписи', `
+          <div class="setting-options font-options">${fontOptions('fontBody')}</div>
+        `)}
       </div>
 
-      <div class="setting-group">
-        <div class="setting-label">Арт-тема</div>
-        <div class="setting-options">
-          ${(Object.keys(THEME_PRESETS) as ThemePreset[]).map((preset) =>
-            this.option('preset', preset, THEME_PRESETS[preset].label),
-          ).join('')}
-        </div>
-        <div class="theme-preset-description">${(THEME_PRESETS[s.preset] || THEME_PRESETS.default).description}</div>
+      <div class="settings-section">
+        <div class="settings-section-title">Интерфейс</div>
+        ${this.row('Плотность', `
+          <div class="setting-options">
+            ${this.option('density', 'compact', 'Компактно')}
+            ${this.option('density', 'normal', 'Обычно')}
+            ${this.option('density', 'spacious', 'Просторно')}
+          </div>
+        `)}
+        ${this.row('Скругления', `
+          <div class="setting-options">
+            ${this.option('radius', 'sharp', 'Острые')}
+            ${this.option('radius', 'normal', 'Обычные')}
+            ${this.option('radius', 'round', 'Круглые')}
+          </div>
+        `)}
+        ${this.row('Навигация', `
+          <div class="setting-options">
+            ${this.option('navStyle', 'glass', 'Liquid Glass')}
+            ${this.option('navStyle', 'solid', 'Обычная')}
+          </div>
+        `)}
       </div>
 
-      <div class="setting-group">
-        <div class="setting-label">Размер шрифта</div>
-        <div class="setting-options">
-          ${this.option('fontSize', 'small', 'S')}
-          ${this.option('fontSize', 'medium', 'M')}
-          ${this.option('fontSize', 'large', 'L')}
-        </div>
+      <div class="settings-section">
+        <div class="settings-section-title">Эффекты</div>
+        ${this.row('Анимации', `
+          <div class="setting-options">
+            ${this.option('animations', 'on', 'Вкл')}
+            ${this.option('animations', 'off', 'Выкл')}
+          </div>
+        `)}
+        ${this.row('Зима', `
+          <div class="setting-options">
+            ${this.option('winter', 'off', 'Выкл')}
+            ${this.option('winter', 'on', 'Вкл')}
+          </div>
+        `)}
+        ${this.row('Хэллоуин', `
+          <div class="setting-options">
+            ${this.option('halloween', 'off', 'Выкл')}
+            ${this.option('halloween', 'on', 'Вкл')}
+          </div>
+        `)}
       </div>
 
-      <div class="setting-group">
-        <div class="setting-label">Шрифт главного экрана</div>
-        <div class="setting-options font-options">
-          ${(Object.keys(FONT_FAMILIES) as FontFamily[]).map((font) =>
-            this.option('fontHead', font, FONT_FAMILIES[font].label),
-          ).join('')}
-        </div>
+      ${telegram ? `
+      <div class="settings-section">
+        <div class="settings-section-title">Telegram</div>
+        ${this.row('Fullscreen', `
+          <div class="setting-options">
+            <button class="setting-option" id="settings-fullscreen" type="button" ${fullscreenSupported ? '' : 'disabled'}>
+              Полный экран
+            </button>
+          </div>
+        `, fullscreenSupported ? 'Mini App без панели Telegram' : 'Доступно в Telegram Bot API 8.0+')}
+        ${this.row('Приложение', `
+          <div class="setting-options">
+            <button class="setting-option settings-close-app" id="settings-close-app" type="button">Закрыть</button>
+          </div>
+        `)}
       </div>
+      ` : ''}
 
-      <div class="setting-group">
-        <div class="setting-label">Шрифт подписей</div>
-        <div class="setting-options font-options">
-          ${(Object.keys(FONT_FAMILIES) as FontFamily[]).map((font) =>
-            this.option('fontBody', font, FONT_FAMILIES[font].label),
-          ).join('')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">Навигация</div>
-        <div class="setting-options">
-          ${this.option('navStyle', 'glass', 'Liquid Glass')}
-          ${this.option('navStyle', 'solid', 'Обычная')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">Плотность</div>
-        <div class="setting-options">
-          ${this.option('density', 'compact', 'Компактно')}
-          ${this.option('density', 'normal', 'Обычно')}
-          ${this.option('density', 'spacious', 'Просторно')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">Скругления</div>
-        <div class="setting-options">
-          ${this.option('radius', 'sharp', 'Острые')}
-          ${this.option('radius', 'normal', 'Обычные')}
-          ${this.option('radius', 'round', 'Круглые')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">Анимации</div>
-        <div class="setting-options">
-          ${this.option('animations', 'on', 'Вкл')}
-          ${this.option('animations', 'off', 'Выкл')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">
-          <iconify-icon icon="lucide:snowflake" width="14" height="14" style="vertical-align: -2px; margin-right: 4px;"></iconify-icon>
-          Зима
-        </div>
-        <div class="setting-options">
-          ${this.option('winter', 'off', 'Выкл')}
-          ${this.option('winter', 'on', 'Вкл')}
-        </div>
-      </div>
-
-      <div class="setting-group">
-        <div class="setting-label">
-          <iconify-icon icon="lucide:ghost" width="14" height="14" style="vertical-align: -2px; margin-right: 4px;"></iconify-icon>
-          Хэллоуин
-        </div>
-        <div class="setting-options">
-          ${this.option('halloween', 'off', 'Выкл')}
-          ${this.option('halloween', 'on', 'Вкл')}
-        </div>
-      </div>
-
-      <button class="settings-reset" id="settings-reset">
+      <button class="settings-reset" id="settings-reset" type="button">
         <iconify-icon icon="lucide:rotate-ccw" width="16" height="16"></iconify-icon>
         Сбросить
       </button>
     `;
+
+    this.content.querySelector('#settings-close')?.addEventListener('click', () => this.close());
+    this.content.querySelector('#settings-fullscreen')?.addEventListener('click', () => {
+      toggleTelegramFullscreen();
+    });
+    this.content.querySelector('#settings-close-app')?.addEventListener('click', () => {
+      window.Telegram?.WebApp.close();
+      this.close();
+    });
 
     this.content.querySelectorAll<HTMLElement>('.setting-option').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -226,15 +242,28 @@ export class SettingsModal {
       });
   }
 
+  private row(label: string, control: string, description = ''): string {
+    return `
+      <div class="setting-row">
+        <div class="setting-row-copy">
+          <div class="setting-label">${label}</div>
+          ${description ? `<div class="setting-description">${description}</div>` : ''}
+        </div>
+        <div class="setting-row-control">${control}</div>
+      </div>
+    `;
+  }
+
   private option(key: keyof Settings, value: string, label: string): string {
     const current = this.settings[key];
     const active = current === value ? 'active' : '';
     return `
       <button class="setting-option ${active}"
+              type="button"
               data-key="${String(key)}"
               data-value="${value}">
         ${label}
       </button>
     `;
   }
-  }
+}
