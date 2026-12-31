@@ -88,3 +88,17 @@ test('toggle uses exitFullscreen in fullscreen and requestFullscreen otherwise',
   toggleTelegramFullscreen();
   assert.equal(calls.request, 1);
 });
+
+test('fullscreen layout preserves safe-area padding and top settings layer', async () => {
+  const demoCss = await readFile(new URL('../src/styles/demo.css', import.meta.url), 'utf8');
+  const settingsCss = await readFile(new URL('../src/styles/settings.css', import.meta.url), 'utf8');
+  const appBlock = demoCss.match(/#app\s*\{([^}]*)\}/)?.[1] ?? '';
+
+  assert.match(appBlock, /--tg-content-safe-area-inset-top/);
+  assert.doesNotMatch(appBlock, /padding:\s*0;/);
+  assert.match(
+    settingsCss,
+    /html\[data-tg-fullscreen="on"\]\s+\.settings-overlay\s*\{[^}]*align-items:\s*flex-start/s,
+  );
+  assert.match(settingsCss, /z-index:\s*10000/);
+});
