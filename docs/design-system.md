@@ -62,7 +62,7 @@ Users can switch to a solid navigation material in Settings. This is the fallbac
 
 Telegram Mini Apps use `requestFullscreen()` and `exitFullscreen()` from Bot API 8.0+ when available. The app listens for `fullscreenChanged`, `safeAreaChanged` and `contentSafeAreaChanged`, and applies Telegram safe-area CSS variables so content does not overlap native controls.
 
-The redesigned Settings sheet groups appearance, typography, interface and effects into sections. Its Telegram section provides fullscreen toggle and an in-app close action.
+The redesigned Settings sheet groups appearance, typography, interface and effects into sections. Its Telegram section provides fullscreen toggle and an in-app close action. In fullscreen mode the sheet opens from the top within the content safe area and stays above other overlays.
 
 ## Layout and motion
 
