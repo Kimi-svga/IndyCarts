@@ -21,6 +21,13 @@ export interface TelegramWebAppInitData {
   hash: string;
 }
 
+export interface TelegramSafeAreaInset {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface TelegramHapticFeedback {
   impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
   notificationOccurred(type: 'error' | 'success' | 'warning'): void;
@@ -35,6 +42,9 @@ export interface TelegramWebApp {
   colorScheme: 'light' | 'dark';
   themeParams: Record<string, string>;
   isExpanded: boolean;
+  isFullscreen?: boolean;
+  safeAreaInset?: TelegramSafeAreaInset;
+  contentSafeAreaInset?: TelegramSafeAreaInset;
   viewportHeight: number;
   viewportStableHeight: number;
   headerColor: string;
@@ -44,6 +54,8 @@ export interface TelegramWebApp {
 
   ready(): void;
   expand(): void;
+  requestFullscreen?(): void;
+  exitFullscreen?(): void;
   close(): void;
   sendData(data: string): void;
   openLink(url: string, options?: { try_instant_view?: boolean }): void;

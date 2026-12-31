@@ -553,7 +553,7 @@ body {
   max-width: 480px;
   display: flex;
   justify-content: space-around;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 12px calc(10px + var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   background: var(--glass-nav-bg);
   backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-nav-saturate));
   -webkit-backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-nav-saturate));

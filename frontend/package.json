@@ -13,6 +13,7 @@
     "build": "tsc && vite build",
     "test:racing": "node --test tests/racing-logic.test.mjs",
     "test:settings": "node --test tests/settings-store.test.mjs",
+    "test:telegram": "node --test tests/telegram-fullscreen.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -11,6 +11,7 @@ import './styles/settings.css';
 import './styles/notifications.css';
 
 import { Terminal } from '@/core/terminal';
+import { initTelegramFullscreen } from '@/core/telegram';
 import { authenticate } from '@/api/auth';
 import { createApiRepo } from '@/api/repo';
 import { apiFetch } from '@/api/client';
@@ -81,6 +82,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
+  initTelegramFullscreen();
 }
 
 initSnow();
