@@ -31,6 +31,7 @@ async def init_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_ensure_clan_badge_column)
         await conn.run_sync(_ensure_clan_update_columns)
+        await conn.run_sync(_ensure_promo_expires_column)
 
 
 def _ensure_clan_badge_column(sync_conn: Connection) -> None:
@@ -61,6 +62,17 @@ def _ensure_clan_update_columns(sync_conn: Connection) -> None:
             sync_conn.execute(text(
                 f"ALTER TABLE clans ADD COLUMN {name} {definition}"
             ))
+
+
+def _ensure_promo_expires_column(sync_conn: Connection) -> None:
+    inspector = inspect(sync_conn)
+    if "promocodes" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("promocodes")}
+    if "expires_at" not in columns:
+        sync_conn.execute(text(
+            "ALTER TABLE promocodes ADD COLUMN expires_at TIMESTAMP"
+        ))
 
 
 async def close_db() -> None:
