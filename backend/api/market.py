@@ -20,7 +20,7 @@ async def market_list(user: User = Depends(get_current_user)):
     async with AsyncSessionLocal() as session:
         cards = (await session.execute(
             select(Card)
-            .where(Card.is_active == True)
+            .where(Card.is_active == True, Card.is_sellable == True)
             .order_by(Card.current_price.desc())
             .limit(30)
         )).scalars().all()
@@ -59,6 +59,8 @@ async def market_buy(
         card = await session.get(Card, payload.card_id)
         if card is None or not card.is_active:
             raise HTTPException(404, "Карта не найдена")
+        if not card.is_sellable:
+            raise HTTPException(400, "Карта не продаётся")
 
         event = await get_event_settings(session)
         price = get_market_price(card.current_price, event)
