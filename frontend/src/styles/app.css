@@ -274,10 +274,10 @@
   color: var(--text);
 }
 
-.info-row-value.green { color: var(--green); }
-.info-row-value.red { color: var(--red); }
-.info-row-value.yellow { color: var(--yellow); }
-.info-row-value.blue { color: var(--blue); }
+.info-row-value.green { color: var(--color-success); }
+.info-row-value.red { color: var(--color-danger); }
+.info-row-value.yellow { color: var(--color-warning); }
+.info-row-value.blue { color: var(--color-info); }
 .info-row-value.gold { color: var(--gold); }
 
 /* ═══ CARDS GRID ═══ */
