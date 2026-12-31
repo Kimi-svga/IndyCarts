@@ -112,6 +112,8 @@ Tests are in `backend/tests/` and can be run with:
 pytest
 ```
 
+For frontend checks and known baseline failures, see [Testing and verification](docs/testing.md).
+
 ## Bot commands
 
 Start with `/start`. The in-bot `/help` command shows the commands available for your role, and most actions are also available through menu buttons.
