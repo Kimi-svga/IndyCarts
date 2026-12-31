@@ -169,3 +169,30 @@ test('off-road surface reduces speed more than asphalt', () => {
   assert.equal(offTrack.onTrack, false);
   assert.ok(offTrack.speed < onTrack.speed);
 });
+
+test('steering sensitivity is clamped to supported bounds', () => {
+  const state = stateAt(100);
+  const low = updateRace(
+    state,
+    { ...baseInput, steer: 1, steeringSensitivity: -10 },
+    1 / 60,
+  );
+  const minimum = updateRace(
+    state,
+    { ...baseInput, steer: 1, steeringSensitivity: 0.25 },
+    1 / 60,
+  );
+  const high = updateRace(
+    state,
+    { ...baseInput, steer: 1, steeringSensitivity: 10 },
+    1 / 60,
+  );
+  const maximum = updateRace(
+    state,
+    { ...baseInput, steer: 1, steeringSensitivity: 2 },
+    1 / 60,
+  );
+
+  assert.equal(low.angle, minimum.angle);
+  assert.equal(high.angle, maximum.angle);
+});
