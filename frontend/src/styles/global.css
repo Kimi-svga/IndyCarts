@@ -81,6 +81,10 @@
   --text-mute: #626b77;
   --line: #e1e5ea;
   --line-2: #cbd2db;
+  --color-success: #18794e;
+  --color-warning: #8a5a00;
+  --color-danger: #c92a2a;
+  --color-info: #1d4ed8;
 }
 
 * {
