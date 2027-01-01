@@ -22,6 +22,7 @@ Indy Carts is an unofficial fan project by **P4/9 Development**.
 ## What is inside
 
 - **Cards and collection:** seven rarities, drops, merging, crafting, limited editions, and collection progress.
+- **Bot collection:** fixed five-card browsing rows, compact emoji actions, and rarity, team, and duplicate filters.
 - **Market and trading:** live prices, price history, player trades, and auctions.
 - **PvP:** monthly seasons, Elo rating, card or coin stakes, and season rewards.
 - **Clans:** 30-day Constructor's Cup, daily norm claims, clan treasury upgrades and boosts, personal bolide/pilot garage, invites, public member directories, clan settings, leaderboards, Visual Merge management, and Indy+ owner badges.
