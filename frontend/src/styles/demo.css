@@ -54,6 +54,10 @@ body {
   -webkit-backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-nav-saturate));
 }
 
+html[data-tg-fullscreen="on"] .app-header {
+  margin-top: var(--space-3, 12px);
+}
+
 .hdr-brand {
   display: flex;
   align-items: center;

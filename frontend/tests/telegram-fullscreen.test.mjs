@@ -97,6 +97,10 @@ test('fullscreen layout preserves safe-area padding and top settings layer', asy
   assert.match(appBlock, /--tg-content-safe-area-inset-top/);
   assert.doesNotMatch(appBlock, /padding:\s*0;/);
   assert.match(
+    demoCss,
+    /html\[data-tg-fullscreen="on"\]\s+\.app-header\s*\{[^}]*margin-top/s,
+  );
+  assert.match(
     settingsCss,
     /html\[data-tg-fullscreen="on"\]\s+\.settings-overlay\s*\{[^}]*align-items:\s*flex-start/s,
   );
