@@ -1,11 +1,12 @@
 """Клавиатуры карт: меню, подменю, фильтры, слияние, хранилище."""
 
 from aiogram.filters.callback_data import CallbackData
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from typing import List
 
 from backend.bot.keyboards.main import MainMenu
+from backend.core.constants import RARITY_EMOJI, RARITY_NAMES
 
 
 class CardsMenu(CallbackData, prefix="cards"):
@@ -32,9 +33,9 @@ def get_cards_menu() -> InlineKeyboardMarkup:
 
 def get_collection_menu() -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
-    b.button(text="🃏 Смотреть коллекцию", callback_data=CardsMenu(action="my"))
+    b.button(text="🃏 Коллекция", callback_data=CardsMenu(action="my"))
     b.button(text="📦 Хранилище", callback_data=CardsMenu(action="storage"))
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="back_to_cards"))
+    b.button(text="🔙", callback_data=CardsMenu(action="back_to_cards"))
     b.adjust(1)
     return b.as_markup()
 
@@ -67,32 +68,44 @@ def get_stats_menu() -> InlineKeyboardMarkup:
 
 
 def get_filter_menu(teams: List[str] = None) -> InlineKeyboardMarkup:
-    """Меню фильтров. teams - список команд из БД."""
-    b = InlineKeyboardBuilder()
-    
-    # Редкости
-    b.button(text="🔵 Basic", callback_data=CardsFilter(rarity="basic").pack())
-    b.button(text="🟢 Rare", callback_data=CardsFilter(rarity="rare").pack())
-    b.button(text="🟣 Epic", callback_data=CardsFilter(rarity="epic").pack())
-    b.button(text="🟠 Mythic", callback_data=CardsFilter(rarity="mythic").pack())
-    b.button(text="🟡 Legendary", callback_data=CardsFilter(rarity="legendary").pack())
-    b.button(text="🔴 Limited", callback_data=CardsFilter(rarity="limited").pack())
-    b.button(text="⭐ Season", callback_data=CardsFilter(rarity="season").pack())
-    b.adjust(3, 3, 1)
-    
-    # Команды из БД (если переданы)
+    """Меню фильтров с явными фиксированными рядами."""
+    rarity_buttons = []
+    for rarity in ("basic", "rare", "epic", "mythic", "legendary", "limited", "season"):
+        emoji = RARITY_EMOJI.get(rarity, "⚪")
+        name = RARITY_NAMES.get(rarity, rarity)
+        label = f"{emoji} {name}" if len(name) <= 7 else emoji
+        rarity_buttons.append(InlineKeyboardButton(
+            text=label,
+            callback_data=CardsFilter(rarity=rarity).pack(),
+        ))
+
+    rows = [rarity_buttons[index:index + 3] for index in range(0, len(rarity_buttons), 3)]
+
     if teams:
-        for team in teams[:10]:  # Ограничиваем 10 командами, чтобы не было каши
-            b.button(text=f"🏎 {team}", callback_data=CardsFilter(team=team).pack())
-        b.adjust(2) # Выравниваем команды по 2 в ряд
-    
-    # Дубли и сброс
-    b.button(text="📊 Только дубли", callback_data=CardsFilter(show_dupes=True).pack())
-    b.button(text="🔄 Сбросить", callback_data=CardsFilter(rarity="all").pack())
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="my"))
-    b.adjust(2, 1, 1)
-    
-    return b.as_markup()
+        team_buttons = [
+            InlineKeyboardButton(
+                text=f"🏎 {team[:16]}{'…' if len(team) > 16 else ''}",
+                callback_data=CardsFilter(team=team).pack(),
+            )
+            for team in teams[:10]
+        ]
+        rows.extend(team_buttons[index:index + 2] for index in range(0, len(team_buttons), 2))
+
+    rows.append([
+        InlineKeyboardButton(
+            text="📊×2",
+            callback_data=CardsFilter(show_dupes=True).pack(),
+        ),
+        InlineKeyboardButton(
+            text="🔄",
+            callback_data=CardsFilter(rarity="all").pack(),
+        ),
+        InlineKeyboardButton(
+            text="🔙",
+            callback_data=CardsMenu(action="my").pack(),
+        ),
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def get_merge_menu() -> InlineKeyboardMarkup:

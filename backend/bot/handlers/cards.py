@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import func, select, distinct
 
@@ -26,6 +26,7 @@ from backend.services.merge import merge_cards
 from backend.services.stats import format_ownership, get_ownership, get_rarest_cards
 
 router = Router()
+COLLECTION_ROW_SIZE = 5
 
 
 class TradeState(StatesGroup):
@@ -182,6 +183,33 @@ async def cb_filter(query: CallbackQuery, callback_data: CardsFilter) -> None:
     await show_card(query, rows, 0, callback_data.rarity, callback_data.team, callback_data.show_dupes)
 
 
+def _collection_strip(rows: list, index: int, filter_suffix: str) -> InlineKeyboardMarkup:
+    start = max(0, min(index - COLLECTION_ROW_SIZE // 2, len(rows) - COLLECTION_ROW_SIZE))
+    end = min(start + COLLECTION_ROW_SIZE, len(rows))
+    builder = InlineKeyboardBuilder()
+
+    for row_index in range(start, end):
+        card = rows[row_index][0]
+        emoji = RARITY_EMOJI.get(card.rarity, "⚪")
+        name = card.name if len(card.name) <= 8 else f"{card.name[:7]}…"
+        prefix = "▶ " if row_index == index else ""
+        builder.button(
+            text=f"{prefix}{emoji} {name}",
+            callback_data=f"nav_{row_index}|{filter_suffix}",
+        )
+
+    builder.adjust(COLLECTION_ROW_SIZE)
+    return builder.as_markup()
+
+
+def _join_keyboards(*markups: InlineKeyboardMarkup) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        row
+        for markup in markups
+        for row in markup.inline_keyboard
+    ])
+
+
 async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = "all", team: str = "", show_dupes: bool = False) -> None:
     if index < 0:
         index = 0
@@ -219,38 +247,49 @@ async def show_card(query: CallbackQuery, rows: list, index: int, rarity: str = 
 
     filter_suffix = f"{rarity}|{team}|{int(show_dupes)}"
 
-    b = InlineKeyboardBuilder()
+    strip = _collection_strip(rows, index, filter_suffix)
+
+    navigation = InlineKeyboardBuilder()
     if index > 0:
-        b.button(text="⏮", callback_data=f"nav_0|{filter_suffix}")
-        b.button(text="⬅️", callback_data=f"nav_{index - 1}|{filter_suffix}")
-    b.button(text=f"{index + 1}/{len(rows)}", callback_data="noop")
+        navigation.button(text="⏮", callback_data=f"nav_0|{filter_suffix}")
+        navigation.button(text="⬅️", callback_data=f"nav_{index - 1}|{filter_suffix}")
+    navigation.button(text=f"{index + 1}/{len(rows)}", callback_data="noop")
     if index < len(rows) - 1:
-        b.button(text="➡️", callback_data=f"nav_{index + 1}|{filter_suffix}")
-        b.button(text="⏭", callback_data=f"nav_{len(rows) - 1}|{filter_suffix}")
+        navigation.button(text="➡️", callback_data=f"nav_{index + 1}|{filter_suffix}")
+        navigation.button(text="⏭", callback_data=f"nav_{len(rows) - 1}|{filter_suffix}")
+    navigation.adjust(COLLECTION_ROW_SIZE)
 
-    b.button(text="📊 Индекс", callback_data=f"idx_{card.id}")
-    b.button(text="🎁 Передать", callback_data=f"trd_{first_uc_id}")
-
+    actions = InlineKeyboardBuilder()
+    actions.button(text="📊", callback_data=f"idx_{card.id}")
+    actions.button(text="🎁", callback_data=f"trd_{first_uc_id}")
     if count > 1:
-        b.button(text="💰 Продать 1", callback_data=f"sll_{first_uc_id}")
-        b.button(text=f"💰 Продать ×{count}", callback_data=f"sllall_{card.id}_{rarity}")
-        b.adjust(5, 2, 2, 1)
+        actions.button(text="💰1", callback_data=f"sll_{first_uc_id}")
+        actions.button(text=f"💰×{count}", callback_data=f"sllall_{card.id}_{rarity}")
+        actions.adjust(4)
     else:
-        b.button(text="💰 Продать", callback_data=f"sll_{first_uc_id}")
-        b.adjust(5, 2, 1, 1)
+        actions.button(text="💰", callback_data=f"sll_{first_uc_id}")
+        actions.adjust(3)
 
-    b.button(text="⚙️ Фильтры", callback_data="open_filters")
-    if rarity != "all" or team or show_dupes:
-        b.button(text="🔄 Очистить фильтры", callback_data="reset_filters")
+    utilities = InlineKeyboardBuilder()
+    utilities.button(text="⚙️", callback_data="open_filters")
+    has_filters = rarity != "all" or team or show_dupes
+    if has_filters:
+        utilities.button(text="🔄", callback_data="reset_filters")
 
     if in_storage:
-        b.button(text="📤 Вернуть из хранилища", callback_data=f"storagereturn_{first_uc_id}")
+        utilities.button(text="📤", callback_data=f"storagereturn_{first_uc_id}")
     else:
-        b.button(text="📦 В хранилище", callback_data=f"storagetoggle_{first_uc_id}")
+        utilities.button(text="📦", callback_data=f"storagetoggle_{first_uc_id}")
+    utilities.button(text="🔙", callback_data=CardsMenu(action="menu_collection"))
+    utilities.adjust(4 if has_filters else 3)
 
-    b.button(text="🔙 Назад", callback_data=CardsMenu(action="menu_collection"))
-
-    await safe_render(query, text, b.as_markup(), photo_file_id=card.image_file_id)
+    markup = _join_keyboards(
+        strip,
+        navigation.as_markup(),
+        actions.as_markup(),
+        utilities.as_markup(),
+    )
+    await safe_render(query, text, markup, photo_file_id=card.image_file_id)
 
 
 @router.callback_query(F.data.startswith("nav_"))
